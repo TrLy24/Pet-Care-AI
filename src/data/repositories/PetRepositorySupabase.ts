@@ -331,7 +331,6 @@ export class PetRepositorySupabase implements PetRepository {
             supabase.from('vaccinations').update({ deleted_at: nowIso }).eq('pet_id', id),
             supabase.from('reminders').update({ deleted_at: nowIso }).eq('pet_id', id),
             supabase.from('weight_logs').update({ deleted_at: nowIso }).eq('pet_id', id),
-            supabase.from('health_logs').update({ deleted_at: nowIso }).eq('pet_id', id),
           ]);
         }
       } catch {

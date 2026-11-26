@@ -1,6 +1,6 @@
 # 🐾 PawCare AI — Database Entity-Relationship (ER) Diagram & Data Dictionary
 
-Tài liệu thiết kế cơ sở dữ liệu Supabase (PostgreSQL 15+) phục vụ PawCare AI.
+Tài liệu thiết kế cơ sở dữ liệu Supabase (PostgreSQL 15+) phục vụ PawCare AI. Toàn bộ lược đồ đã được tối ưu hóa, loại bỏ các bảng rác/trống không sử dụng.
 
 ---
 
@@ -9,19 +9,24 @@ Tài liệu thiết kế cơ sở dữ liệu Supabase (PostgreSQL 15+) phục v
 ```mermaid
 erDiagram
     PROFILES ||--o{ PETS : "owns"
-    PROFILES ||--o{ BREED_PREDICTIONS : "performs"
     PROFILES ||--o{ REMINDERS : "manages"
-    PROFILES ||--o{ ADMIN_AUDIT_LOGS : "logs"
+    PROFILES ||--o{ CHAT_CONVERSATIONS : "starts"
+    PROFILES ||--o{ ARTICLES : "authors"
 
     BREEDS ||--o{ PETS : "categorizes"
-    BREEDS ||--o{ BREED_PREDICTIONS : "identifies"
 
     PETS ||--o{ WEIGHT_LOGS : "tracks"
-    PETS ||--o{ HEALTH_LOGS : "records"
     PETS ||--o{ VACCINATIONS : "administers"
     PETS ||--o{ REMINDERS : "schedules"
-    PETS ||--o{ NUTRITION_PLANS : "calculates"
-    PETS ||--o{ BREED_PREDICTIONS : "associates"
+    PETS ||--o{ CHAT_CONVERSATIONS : "consults"
+
+    CHAT_CONVERSATIONS ||--o{ CHAT_MESSAGES : "contains"
+
+    BLOG_CATEGORIES ||--o{ ARTICLES : "classifies"
+    PRODUCT_CATEGORIES ||--o{ AFFILIATE_PRODUCTS : "groups"
+
+    ARTICLES ||--o{ ARTICLE_PRODUCTS : "recommends"
+    AFFILIATE_PRODUCTS ||--o{ ARTICLE_PRODUCTS : "linked_in"
 
     PROFILES {
         uuid id PK "auth.users.id"
@@ -70,37 +75,12 @@ erDiagram
         timestamptz deleted_at
     }
 
-    BREED_PREDICTIONS {
-        uuid id PK
-        uuid pet_id FK "nullable"
-        uuid owner_id FK
-        text image_url
-        uuid top_breed_id FK
-        numeric top_confidence "5,4"
-        jsonb alternatives "top 3"
-        text model_version
-        timestamptz created_at
-    }
-
     WEIGHT_LOGS {
         uuid id PK
         uuid pet_id FK
         numeric weight_kg
         timestamptz measured_at
         text note
-        timestamptz created_at
-        timestamptz updated_at
-        timestamptz deleted_at
-    }
-
-    HEALTH_LOGS {
-        uuid id PK
-        uuid pet_id FK
-        text type "symptom | checkup | medication | note | meal"
-        text title
-        text description
-        timestamptz logged_at
-        jsonb attachments
         timestamptz created_at
         timestamptz updated_at
         timestamptz deleted_at
@@ -124,37 +104,99 @@ erDiagram
         uuid id PK
         uuid pet_id FK
         uuid owner_id FK
-        text kind "vaccination | deworming | recheck | custom"
+        text kind "feeding | water | medication | exercise | grooming | hygiene | custom"
         text title
         timestamptz remind_at
-        text repeat_rule "none | monthly | quarterly | yearly"
+        text repeat_rule "none | daily | monthly | quarterly | yearly"
         boolean is_done
         timestamptz created_at
         timestamptz updated_at
         timestamptz deleted_at
     }
 
-    NUTRITION_PLANS {
+    CHAT_CONVERSATIONS {
         uuid id PK
+        uuid user_id FK
         uuid pet_id FK
-        numeric weight_kg_at_calc
-        numeric rer_kcal
-        numeric activity_factor
-        numeric mer_kcal
-        integer meals_per_day
-        text recommendation_text
-        text llm_model
+        text title
         timestamptz created_at
+        timestamptz updated_at
         timestamptz deleted_at
     }
 
-    ADMIN_AUDIT_LOGS {
+    CHAT_MESSAGES {
         uuid id PK
-        uuid admin_id FK
-        text action
-        text target_table
-        uuid target_id
-        jsonb metadata
+        uuid conversation_id FK
+        text role "user | assistant"
+        text content
+        timestamptz created_at
+    }
+
+    BLOG_CATEGORIES {
+        uuid id PK
+        text name
+        text slug
+        text icon
+        text description
+        integer sort_order
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at
+    }
+
+    ARTICLES {
+        uuid id PK
+        uuid author_id FK
+        uuid category_id FK
+        text title
+        text slug
+        text cover_image_url
+        text excerpt
+        text content
+        text target_species "all | dog | cat"
+        text status "draft | published | hidden"
+        integer views_count
+        timestamptz published_at
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at
+    }
+
+    PRODUCT_CATEGORIES {
+        uuid id PK
+        text name
+        text slug
+        text icon
+        text description
+        integer sort_order
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at
+    }
+
+    AFFILIATE_PRODUCTS {
+        uuid id PK
+        uuid category_id FK
+        text name
+        text slug
+        text brand
+        numeric original_price
+        numeric sale_price
+        text affiliate_url
+        text image_url
+        text pet_type "all | dog | cat"
+        text status "active | inactive | out_of_stock"
+        numeric rating
+        integer review_count
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at
+    }
+
+    ARTICLE_PRODUCTS {
+        uuid article_id PK, FK
+        uuid product_id PK, FK
+        integer sort_order
         timestamptz created_at
     }
 ```
@@ -163,76 +205,31 @@ erDiagram
 
 ## 2. Từ điển Dữ liệu (Data Dictionary)
 
-### 2.1. `profiles`
-Bảng lưu trữ thông tin mở rộng của người dùng (tự động đồng bộ từ `auth.users`).
+### 2.1. Phân hệ Quản lý Người dùng & Thú cưng
+- **`profiles`**: Bảng người dùng mở rộng từ `auth.users`, chứa vai trò (`owner`, `admin`), họ tên, số điện thoại, avatar.
+- **`breeds`**: Danh mục giống loài chuẩn hóa (30+ giống ban đầu) hỗ trợ tra cứu và tính toán đặc tính.
+- **`pets`**: Hồ sơ thú cưng trọng tâm của ứng dụng (loài, giống, ngày sinh, cân nặng, triệt sản, mức vận động).
 
-| Tên cột | Kiểu | Ràng buộc | Mô tả |
-| :--- | :--- | :--- | :--- |
-| `id` | UUID | PK, FK -> `auth.users(id)` | Mã người dùng |
-| `full_name` | TEXT | NOT NULL | Họ và tên |
-| `phone` | TEXT | NULLABLE | Số điện thoại liên hệ |
-| `avatar_url` | TEXT | NULLABLE | Link ảnh đại diện (bucket `avatars`) |
-| `role` | TEXT | DEFAULT 'owner' | Vai trò: `'owner'` hoặc `'admin'` |
-| `preferred_theme` | TEXT | DEFAULT 'system' | Giao diện: `'system'`, `'light'`, `'dark'` |
-| `created_at` | TIMESTAMPTZ | DEFAULT `now()` | Thời điểm tạo |
-| `updated_at` | TIMESTAMPTZ | DEFAULT `now()` | Thời điểm cập nhật cuối |
-| `deleted_at` | TIMESTAMPTZ | NULLABLE | Thời điểm xóa mềm (soft delete) |
+### 2.2. Phân hệ Theo dõi Y tế & Chăm sóc
+- **`weight_logs`**: Lịch sử cân nặng theo dòng thời gian phục vụ phân tích biểu đồ thể trạng.
+- **`vaccinations`**: Sổ theo dõi tiêm phòng, tẩy giun, nhỏ gáy ngừa ve rận (có trường cảnh báo `next_due_at`).
+- **`reminders`**: Lịch nhắc việc sinh hoạt hàng ngày (cho ăn, dọn khay cát, uống nước, chải lông).
 
-### 2.2. `breeds`
-Bảng danh mục giống thú cưng tham chiếu, hỗ trợ nhận diện AI và tính toán RER/MER.
+### 2.3. Phân hệ Bác sĩ Thú y Trí tuệ Nhân tạo (Gemini AI)
+- **`chat_conversations`**: Các phiên hội thoại tư vấn y khoa giữa chủ nuôi và trợ lý AI.
+- **`chat_messages`**: Toàn bộ lịch sử tin nhắn hỏi đáp trong từng phiên.
 
-| Tên cột | Kiểu | Ràng buộc | Mô tả |
-| :--- | :--- | :--- | :--- |
-| `id` | UUID | PK, DEFAULT `gen_random_uuid()` | Mã giống loài |
-| `species` | TEXT | CHECK IN ('dog','cat','other') | Loài |
-| `name_en` | TEXT | NOT NULL | Tên tiếng Anh chuẩn quốc tế |
-| `name_vi` | TEXT | NOT NULL | Tên tiếng Việt thân thuộc |
-| `size_category` | TEXT | toy, small, medium, large, giant | Phân hạng kích cỡ |
-| `typical_weight_min_kg` | NUMERIC(5,2) | NULLABLE | Cân nặng chuẩn tối thiểu |
-| `typical_weight_max_kg` | NUMERIC(5,2) | NULLABLE | Cân nặng chuẩn tối đa |
-| `description` | TEXT | NULLABLE | Đặc điểm nhận dạng & tính cách |
-| `common_health_issues` | JSONB | DEFAULT `'[]'` | Các bệnh lý di truyền phổ biến |
-| `image_url` | TEXT | NULLABLE | Ảnh đại diện chuẩn |
-
-### 2.3. `pets`
-Thông tin chi tiết thú cưng thuộc sở hữu của chủ nuôi.
-
-| Tên cột | Kiểu | Ràng buộc | Mô tả |
-| :--- | :--- | :--- | :--- |
-| `id` | UUID | PK | Mã định danh thú cưng |
-| `owner_id` | UUID | FK -> `profiles(id)` | ID chủ sở hữu |
-| `name` | TEXT | NOT NULL | Tên thú cưng |
-| `species` | TEXT | dog, cat, other | Loài |
-| `breed_id` | UUID | FK -> `breeds(id)` | Giống chuẩn (nếu có) |
-| `breed_name_custom` | TEXT | NULLABLE | Tên giống tự nhập (nếu giống lai) |
-| `sex` | TEXT | male, female, unknown | Giới tính |
-| `is_neutered` | BOOLEAN | DEFAULT `false` | Trạng thái triệt sản (ảnh hưởng RER/MER) |
-| `birth_date` | DATE | NULLABLE | Ngày sinh |
-| `current_weight_kg` | NUMERIC(5,2) | NULLABLE | Cân nặng hiện tại (kg) |
-| `activity_level` | TEXT | low, moderate, high | Mức độ vận động (ảnh hưởng hệ số MER) |
-| `photo_url` | TEXT | NULLABLE | Ảnh thú cưng (bucket `pet-photos`) |
-| `notes` | TEXT | NULLABLE | Ghi chú đặc biệt |
-
-### 2.4. `weight_logs` & `health_logs`
-Nhật ký theo dõi thể trạng thú cưng, phục vụ vẽ biểu đồ tăng trưởng và tiền sử khám bệnh.
-- `weight_logs`: Ghi nhận cân nặng theo dòng thời gian (`measured_at`).
-- `health_logs`: Phân loại triệu chứng (`symptom`), kiểm tra định kỳ (`checkup`), dùng thuốc (`medication`), ghi chú chung (`note`), khẩu phần ăn (`meal`).
-
-### 2.5. `vaccinations` & `reminders`
-Lịch tiêm phòng, tẩy giun, phòng ve rận và các nhắc nhở chăm sóc (Realtime enabled).
-
-### 2.6. `nutrition_plans`
-Lưu trữ kết quả tính toán khoa học:
-- **RER (Resting Energy Requirement)**: $RER = 70 \times (\text{cân nặng})^{0.75}$
-- **MER (Maintenance Energy Requirement)**: $MER = RER \times \text{activity\_factor}$
-- Lời giải thích tự nhiên sinh ra bởi LLM/AI.
+### 2.4. Phân hệ Nội dung & Thương mại (CMS & Affiliate Shop)
+- **`blog_categories`** & **`articles`**: Hệ thống bài viết hướng dẫn chăm sóc, cẩm nang dinh dưỡng thú y.
+- **`product_categories`** & **`affiliate_products`**: Gian hàng sản phẩm dinh dưỡng, phụ kiện chính hãng.
+- **`article_products`**: Bảng liên kết trung gian gắn sản phẩm liên quan vào bài viết cẩm nang.
 
 ---
 
-## 3. Chiến lược Đồng bộ (Sync Index Strategy)
+## 3. Các Bảng Đã Được Dọn Dẹp / Loại Bỏ
 
-Mọi bảng thay đổi dữ liệu đều có composite index:
-- `(owner_id, updated_at)`: Tối ưu truy vấn kéo dữ liệu (Pull) của chủ nuôi.
-- `(pet_id, updated_at)`: Tối ưu truy vấn dữ liệu con của từng bé cún/mèo.
-- Toàn bộ thao tác xóa của người dùng chỉ gán `deleted_at = now()`, cho phép Sync Engine nhận biết bản ghi đã bị xóa trên các thiết bị khác.
-
+Các bảng sau trong bản thiết kế ban đầu đã được gỡ bỏ khỏi hệ thống nhằm tối ưu hóa hiệu năng và tránh rác dữ liệu:
+1. `nutrition_plans`: Đã chuyển sang tính toán trực tiếp thời gian thực (realtime) qua engine nghiệp vụ `NutritionCalculator.ts` chuẩn WSAVA.
+2. `admin_audit_logs`: Quản trị viên được phân quyền và kiểm soát trực tiếp qua Row Level Security (RLS) và security definer triggers.
+3. `health_logs`: Dữ liệu y khoa đã được chuẩn hóa thống nhất vào sổ `vaccinations` và hội thoại `chat_messages`.
+4. `breed_predictions`: Kết quả AI được xử lý On-Device/Server và lưu trực tiếp vào hồ sơ thú cưng, không lưu bản ghi quét thô.

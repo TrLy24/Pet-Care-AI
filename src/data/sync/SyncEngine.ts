@@ -50,7 +50,7 @@ async function sanitizeServerPayload(
 
   // If user is logged in, guarantee that owner_id matches auth.uid() to satisfy RLS policies
   if (authUserId && UUID_REGEX.test(authUserId)) {
-    if (table === 'pets' || table === 'reminders' || table === 'breed_predictions') {
+    if (table === 'pets' || table === 'reminders') {
       if (!serverPayload.owner_id || !UUID_REGEX.test(serverPayload.owner_id) || serverPayload.owner_id !== authUserId) {
         serverPayload.owner_id = authUserId;
       }

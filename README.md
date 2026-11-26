@@ -200,6 +200,9 @@ Pet-Care-AI/
 ├── models/                              # Trọng số PyTorch gốc (.pth)
 │   └── 37_class/                        # efficientnet_b0_37class_best.pth
 ├── models_ondevice/                     # Mô hình xuất xưởng (.onnx, int8)
+├── supabase/                            # Lược đồ cơ sở dữ liệu Supabase PostgreSQL
+│   ├── migrations/                      # Lịch sử SQL Migrations (RLS, schema, triggers, dọn dẹp bảng)
+│   └── seed.sql                         # Dữ liệu danh mục giống loài mẫu
 ├── assets/images/                       # Hình ảnh tĩnh, minh họa onboarding
 └── src/
     ├── app/                             # Điều hướng màn hình (Expo Router)

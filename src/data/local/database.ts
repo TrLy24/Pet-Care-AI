@@ -94,26 +94,7 @@ const MIGRATIONS: Record<number, string> = {
 
     CREATE INDEX IF NOT EXISTS idx_local_weight_pet ON weight_logs(pet_id);
 
-    -- 6. Health Logs (Mirror)
-    CREATE TABLE IF NOT EXISTS health_logs (
-      id TEXT PRIMARY KEY,
-      pet_id TEXT NOT NULL,
-      type TEXT NOT NULL,
-      title TEXT NOT NULL,
-      description TEXT,
-      logged_at TEXT NOT NULL,
-      attachments TEXT,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      deleted_at TEXT,
-      sync_status TEXT NOT NULL DEFAULT 'synced',
-      last_synced_at TEXT,
-      local_updated_at TEXT NOT NULL
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_local_health_pet ON health_logs(pet_id);
-
-    -- 7. Vaccinations (Mirror)
+    -- 6. Vaccinations (Mirror)
     CREATE TABLE IF NOT EXISTS vaccinations (
       id TEXT PRIMARY KEY,
       pet_id TEXT NOT NULL,
@@ -149,41 +130,7 @@ const MIGRATIONS: Record<number, string> = {
       local_updated_at TEXT NOT NULL
     );
 
-    -- 9. Nutrition Plans (Mirror)
-    CREATE TABLE IF NOT EXISTS nutrition_plans (
-      id TEXT PRIMARY KEY,
-      pet_id TEXT NOT NULL,
-      weight_kg_at_calc REAL NOT NULL,
-      rer_kcal REAL NOT NULL,
-      activity_factor REAL NOT NULL,
-      mer_kcal REAL NOT NULL,
-      meals_per_day INTEGER NOT NULL DEFAULT 2,
-      recommendation_text TEXT,
-      llm_model TEXT,
-      created_at TEXT NOT NULL,
-      deleted_at TEXT,
-      sync_status TEXT NOT NULL DEFAULT 'synced',
-      last_synced_at TEXT,
-      local_updated_at TEXT NOT NULL
-    );
-
-    -- 10. Breed Predictions (Mirror)
-    CREATE TABLE IF NOT EXISTS breed_predictions (
-      id TEXT PRIMARY KEY,
-      pet_id TEXT,
-      owner_id TEXT NOT NULL,
-      image_url TEXT NOT NULL,
-      top_breed_id TEXT,
-      top_confidence REAL NOT NULL,
-      alternatives TEXT NOT NULL,
-      model_version TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      sync_status TEXT NOT NULL DEFAULT 'synced',
-      last_synced_at TEXT,
-      local_updated_at TEXT NOT NULL
-    );
-
-    -- 11. Blog Categories (Local Cache)
+    -- 8. Blog Categories (Local Cache)
     CREATE TABLE IF NOT EXISTS blog_categories (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
