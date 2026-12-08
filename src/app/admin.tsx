@@ -34,6 +34,8 @@ import { useAppTheme } from '@/presentation/theme';
 import { useAuthStore } from '@/presentation/stores/useAuthStore';
 import { useArticleStore } from '@/presentation/stores/useArticleStore';
 import { useAffiliateProductStore } from '@/presentation/stores/useAffiliateProductStore';
+import { useRecipeStore } from '@/presentation/stores/useRecipeStore';
+import { AdminRecipesTab } from '@/presentation/components/AdminRecipesTab';
 import type { Article, ArticleStatus, TargetSpecies } from '@/domain/entities/Article';
 import type {
   AffiliateProduct,
@@ -49,7 +51,7 @@ import {
   type AdminVaccinationItem,
 } from '@/data/repositories/AdminRepository';
 
-type AdminTab = 'overview' | 'articles' | 'products' | 'users' | 'pets' | 'vaccinations';
+type AdminTab = 'overview' | 'articles' | 'products' | 'recipes' | 'users' | 'pets' | 'vaccinations';
 
 export default function AdminScreen() {
   const { colors, typography: typo, spacing, radius } = useAppTheme();
@@ -102,6 +104,8 @@ export default function AdminScreen() {
     getProductArticleIds,
     getProductsByArticleId,
   } = useAffiliateProductStore();
+
+  const { adminRecipes, fetchAdminRecipes } = useRecipeStore();
 
   const [articleStatusFilter, setArticleStatusFilter] = useState<'all' | 'published' | 'draft' | 'hidden'>('all');
   const [searchArticleText, setSearchArticleText] = useState('');
@@ -168,6 +172,7 @@ export default function AdminScreen() {
         loadCategories(),
         loadAdminProducts(),
         loadProductCategories(),
+        fetchAdminRecipes(),
       ]);
 
       setStats(newStats);
@@ -180,7 +185,7 @@ export default function AdminScreen() {
       setIsLoadingData(false);
       setIsRefreshing(false);
     }
-  }, [loadAdminArticles, loadCategories, loadAdminProducts, loadProductCategories]);
+  }, [loadAdminArticles, loadCategories, loadAdminProducts, loadProductCategories, fetchAdminRecipes]);
 
   useEffect(() => {
     void loadAdminData();
@@ -681,6 +686,7 @@ export default function AdminScreen() {
             { key: 'overview', label: 'Tổng quan', icon: 'view-dashboard-outline' },
             { key: 'articles', label: `Bài viết (${adminArticles.length})`, icon: 'book-open-page-variant-outline' },
             { key: 'products', label: `Sản phẩm (${adminProducts.length})`, icon: 'shopping-outline' },
+            { key: 'recipes', label: `Công thức (${adminRecipes.length})`, icon: 'pot-steam-outline' },
             { key: 'users', label: `Người dùng (${usersList.length})`, icon: 'account-group-outline' },
             { key: 'pets', label: `Thú cưng (${petsList.length})`, icon: 'paw-outline' },
             { key: 'vaccinations', label: `Sổ tiêm (${vaccinationsList.length})`, icon: 'needle' },
@@ -1537,6 +1543,9 @@ export default function AdminScreen() {
               )}
             </View>
           )}
+
+          {/* TAB: RECIPES MANAGEMENT */}
+          {activeTab === 'recipes' && <AdminRecipesTab />}
 
           {/* TAB 2: USER MANAGEMENT */}
           {activeTab === 'users' && (
