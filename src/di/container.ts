@@ -11,10 +11,12 @@ import { BreedRepositorySupabase } from '../data/repositories/BreedRepositorySup
 import { VaccinationRepositorySupabase } from '../data/repositories/VaccinationRepositorySupabase';
 import { ArticleRepositorySupabase, articleRepository } from '../data/repositories/ArticleRepositorySupabase';
 import { AffiliateProductRepositorySupabase, affiliateProductRepository } from '../data/repositories/AffiliateProductRepositorySupabase';
+import { RecipeRepositorySupabase } from '../data/repositories/RecipeRepositorySupabase';
 import type { AuthRepository } from '../domain/repositories/AuthRepository';
 import type { PetRepository } from '../domain/repositories/PetRepository';
 import type { BreedRepository } from '../domain/repositories/BreedRepository';
 import type { VaccinationRepository } from '../domain/repositories/VaccinationRepository';
+import type { RecipeRepository } from '../domain/repositories/RecipeRepository';
 import { ForgotPasswordUseCase } from '../domain/usecases/ForgotPasswordUseCase';
 import { GetPets } from '../domain/usecases/GetPets';
 import { LoginUseCase } from '../domain/usecases/LoginUseCase';
@@ -54,10 +56,15 @@ function createVaccinationRepository(): VaccinationRepository {
   return new VaccinationRepositorySupabase();
 }
 
+function createRecipeRepository(): RecipeRepository {
+  return new RecipeRepositorySupabase();
+}
+
 const authRepository = createAuthRepository();
 const petRepository = createPetRepository();
 const breedRepository = createBreedRepository();
 const vaccinationRepository = createVaccinationRepository();
+const recipeRepository = createRecipeRepository();
 
 // --- Use-case singletons ---
 
@@ -76,4 +83,5 @@ export {
   vaccinationRepository,
   articleRepository,
   affiliateProductRepository,
+  recipeRepository,
 };

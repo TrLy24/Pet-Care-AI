@@ -2,6 +2,7 @@
  * PawCare AI — Recipe Portion Scaler Unit Tests
  */
 import type { Recipe } from '../entities/Recipe';
+import { calculateNutrition } from './NutritionCalculator';
 import {
   calculatePortionMultiplier,
   scaleRecipeIngredients,
@@ -106,6 +107,22 @@ describe('RecipePortionScaler Service', () => {
 
       expect(scaled).toEqual(BASE_RECIPE.ingredients);
       expect(scaled).not.toBe(invalidCaloriesRecipe.ingredients);
+    });
+
+    it('kết hợp chính xác với kết quả MER từ NutritionCalculator cho chó 10kg trưởng thành', () => {
+      const nutrition = calculateNutrition({
+        species: 'dog',
+        weightKg: 10,
+        lifeStage: 'adult',
+        isNeutered: true,
+        activityLevel: 'moderate',
+      });
+      const scaled = scaleRecipeIngredients(BASE_RECIPE, nutrition.merKcal);
+      const expectedMultiplier = nutrition.merKcal / BASE_RECIPE.caloriesPerServing;
+
+      expect(nutrition.merKcal).toBeGreaterThan(500);
+      expect(scaled[0].amount).toBe(Math.round(120 * expectedMultiplier * 100) / 100);
+      expect(scaled[1].amount).toBe(Math.round(50 * expectedMultiplier * 100) / 100);
     });
   });
 });
