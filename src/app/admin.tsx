@@ -662,6 +662,16 @@ export default function AdminScreen() {
           </Pressable>
 
           <Pressable
+            onPress={() => router.push('/admin-feedback')}
+            hitSlop={6}
+            style={[styles.backBtn, { backgroundColor: colors.primaryContainer }]}
+            accessibilityRole="button"
+            accessibilityLabel="Quản lý phản hồi"
+          >
+            <MaterialCommunityIcons name="message-text-outline" size={18} color={colors.primary} />
+          </Pressable>
+
+          <Pressable
             onPress={handleAdminLogout}
             hitSlop={6}
             style={[styles.logoutBtn, { backgroundColor: colors.errorContainer }]}

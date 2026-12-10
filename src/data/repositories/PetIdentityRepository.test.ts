@@ -1,0 +1,67 @@
+import { PetIdentityRepository } from './PetIdentityRepository';
+import { supabase } from '../remote/supabaseClient';
+
+jest.mock('../remote/supabaseClient', () => ({
+  supabase: {
+    rpc: jest.fn(),
+    from: jest.fn(),
+  },
+  requireSupabaseConfig: jest.fn(),
+}));
+
+describe('PetIdentityRepository', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('sends only explicitly selected public fields when creating a QR profile', async () => {
+    (supabase.rpc as jest.Mock).mockResolvedValue({ data: 'public-token', error: null });
+    const repository = new PetIdentityRepository();
+
+    await repository.saveOwnerProfile('pet-id', {
+      public_name: 'Milo',
+      public_species: null,
+      public_breed: null,
+      public_photo_url: null,
+      public_message: null,
+    });
+
+    expect(supabase.rpc).toHaveBeenCalledWith('save_pet_public_profile', {
+      p_pet_id: 'pet-id',
+      p_public_name: 'Milo',
+      p_public_species: null,
+      p_public_breed: null,
+      p_public_photo_url: null,
+      p_public_message: null,
+    });
+  });
+
+  it('does not hide errors when saving a public profile fails', async () => {
+    (supabase.rpc as jest.Mock).mockResolvedValue({ data: null, error: new Error('permission denied') });
+    const repository = new PetIdentityRepository();
+
+    await expect(repository.saveOwnerProfile('pet-id', {
+      public_name: null,
+      public_species: 'dog',
+      public_breed: null,
+      public_photo_url: null,
+      public_message: null,
+    })).rejects.toThrow('permission denied');
+  });
+
+  it('explains when the Pet ID migration has not been applied', async () => {
+    (supabase.rpc as jest.Mock).mockResolvedValue({
+      data: null,
+      error: { code: 'PGRST202', message: 'Could not find the function public.save_pet_public_profile' },
+    });
+    const repository = new PetIdentityRepository();
+
+    await expect(repository.saveOwnerProfile('pet-id', {
+      public_name: 'Milo',
+      public_species: null,
+      public_breed: null,
+      public_photo_url: null,
+      public_message: null,
+    })).rejects.toThrow('20261210000010_pet_identity_and_feedback.sql');
+  });
+});

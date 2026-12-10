@@ -668,6 +668,56 @@ export default function HomeScreen() {
                 Quản lý chi tiết
               </Text>
             </Pressable>
+
+            {/* Action 5: Nhật ký sức khỏe */}
+            <Pressable
+              onPress={() => {
+                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                router.push({
+                  pathname: '/health-diary',
+                  params: selectedPet?.id ? { petId: selectedPet.id } : undefined,
+                });
+              }}
+              style={[
+                styles.actionCard,
+                { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg },
+              ]}
+            >
+              <View style={[styles.actionIconBox, { backgroundColor: colors.primaryContainer }]}>
+                <MaterialCommunityIcons name="heart-pulse" size={26} color={colors.primary} />
+              </View>
+              <Text style={[typo.labelLarge, { color: colors.text, marginTop: spacing.xs }]}>
+                Nhật ký sức khỏe
+              </Text>
+              <Text style={[typo.bodySmall, { color: colors.textSecondary }]}>
+                Cân nặng & lịch sử
+              </Text>
+            </Pressable>
+
+            {/* Action 6: Pet ID */}
+            <Pressable
+              onPress={() => {
+                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                router.push({
+                  pathname: '/pet-id',
+                  params: selectedPet?.id ? { petId: selectedPet.id } : undefined,
+                });
+              }}
+              style={[
+                styles.actionCard,
+                { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg },
+              ]}
+            >
+              <View style={[styles.actionIconBox, { backgroundColor: '#CCFBF1' }]}>
+                <MaterialCommunityIcons name="qrcode" size={26} color={colors.primary} />
+              </View>
+              <Text style={[typo.labelLarge, { color: colors.text, marginTop: spacing.xs }]}>
+                Pet ID · Mã QR
+              </Text>
+              <Text style={[typo.bodySmall, { color: colors.textSecondary }]}>
+                Giúp bé tìm đường về
+              </Text>
+            </Pressable>
           </View>
 
           {/* Banner Kiến thức thú cưng & PetCare Blog */}
