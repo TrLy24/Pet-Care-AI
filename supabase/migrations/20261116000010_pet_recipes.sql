@@ -2,7 +2,7 @@
 -- Migration: 20261116000010_pet_recipes.sql
 -- Description: Pet Cooking Recipes (Công thức nấu ăn cho thú cưng)
 --              Includes pet_recipes table, trigger, partial unique slug index,
---              Row-Level Security (RLS) policies, and curated seed recipes.
+--              Row-Level Security (RLS) policies, grants, and curated seed recipes.
 -- ==============================================================================
 
 -- ------------------------------------------------------------------------------
@@ -55,11 +55,11 @@ CREATE INDEX IF NOT EXISTS idx_pet_recipes_updated_at
     ON public.pet_recipes(updated_at DESC);
 
 -- ------------------------------------------------------------------------------
--- 4. ROW-LEVEL SECURITY (RLS) POLICIES
+-- 4. ROW-LEVEL SECURITY (RLS) POLICIES & GRANTS
 -- ------------------------------------------------------------------------------
 ALTER TABLE public.pet_recipes ENABLE ROW LEVEL SECURITY;
 
--- Public / Client SELECT: only published & non-deleted recipes, or Admin
+DROP POLICY IF EXISTS "pet_recipes_select" ON public.pet_recipes;
 CREATE POLICY "pet_recipes_select" ON public.pet_recipes
     FOR SELECT
     USING (
@@ -67,21 +67,24 @@ CREATE POLICY "pet_recipes_select" ON public.pet_recipes
         OR public.is_admin()
     );
 
--- Admin INSERT
+DROP POLICY IF EXISTS "pet_recipes_insert_admin" ON public.pet_recipes;
 CREATE POLICY "pet_recipes_insert_admin" ON public.pet_recipes
     FOR INSERT
     WITH CHECK (public.is_admin());
 
--- Admin UPDATE
+DROP POLICY IF EXISTS "pet_recipes_update_admin" ON public.pet_recipes;
 CREATE POLICY "pet_recipes_update_admin" ON public.pet_recipes
     FOR UPDATE
     USING (public.is_admin())
     WITH CHECK (public.is_admin());
 
--- Admin DELETE
+DROP POLICY IF EXISTS "pet_recipes_delete_admin" ON public.pet_recipes;
 CREATE POLICY "pet_recipes_delete_admin" ON public.pet_recipes
     FOR DELETE
     USING (public.is_admin());
+
+GRANT USAGE ON SCHEMA public TO postgres, anon, authenticated, service_role;
+GRANT ALL PRIVILEGES ON TABLE public.pet_recipes TO postgres, anon, authenticated, service_role;
 
 -- ------------------------------------------------------------------------------
 -- 5. SEED CURATED VETERINARY RECIPES (Chó & Mèo)
