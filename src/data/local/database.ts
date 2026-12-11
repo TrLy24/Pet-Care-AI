@@ -7,12 +7,14 @@
 import * as SQLite from 'expo-sqlite';
 
 export const DB_NAME = 'pawcare.db';
-export const CURRENT_DB_VERSION = 1;
+export const CURRENT_DB_VERSION = 7;
 
-/**
- * Migration scripts keyed by version number.
- */
-const MIGRATIONS: Record<number, string> = {
+export type MigrationDatabase = Pick<
+  SQLite.SQLiteDatabase,
+  'execAsync' | 'getAllAsync' | 'getFirstAsync' | 'withTransactionAsync'
+>;
+
+const MIGRATION_SQL: Record<number, string> = {
   1: `
     -- 1. Sync State (tracking last pulled timestamps per table)
     CREATE TABLE IF NOT EXISTS sync_state (
@@ -168,9 +170,407 @@ const MIGRATIONS: Record<number, string> = {
     CREATE INDEX IF NOT EXISTS idx_local_articles_species ON articles(target_species);
     CREATE INDEX IF NOT EXISTS idx_local_articles_cat ON articles(category_id);
   `,
+  2: `
+    CREATE TABLE IF NOT EXISTS breed_encyclopedia_sections (
+      id TEXT PRIMARY KEY,
+      breed_id TEXT NOT NULL,
+      section_key TEXT NOT NULL,
+      title TEXT NOT NULL,
+      content TEXT NOT NULL,
+      image_path TEXT,
+      sort_order INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT,
+      sync_status TEXT NOT NULL DEFAULT 'synced',
+      last_synced_at TEXT,
+      local_updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (breed_id, section_key)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_local_encyclopedia_breed
+      ON breed_encyclopedia_sections(breed_id, sort_order);
+
+    CREATE TABLE IF NOT EXISTS memory_albums (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT,
+      sync_status TEXT NOT NULL DEFAULT 'synced',
+      last_synced_at TEXT,
+      local_updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS memory_album_pages (
+      id TEXT PRIMARY KEY,
+      album_id TEXT NOT NULL,
+      page_number INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT,
+      sync_status TEXT NOT NULL DEFAULT 'synced',
+      last_synced_at TEXT,
+      local_updated_at TEXT NOT NULL,
+      UNIQUE (album_id, page_number)
+    );
+
+    CREATE TABLE IF NOT EXISTS memory_photos (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL,
+      album_id TEXT NOT NULL,
+      page_id TEXT NOT NULL,
+      image_path TEXT NOT NULL,
+      image_local_uri TEXT,
+      title TEXT,
+      note TEXT,
+      saved_at TEXT NOT NULL,
+      position INTEGER NOT NULL CHECK (position BETWEEN 0 AND 3),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT,
+      sync_status TEXT NOT NULL DEFAULT 'synced',
+      last_synced_at TEXT,
+      local_updated_at TEXT NOT NULL,
+      UNIQUE (page_id, position)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_local_memory_albums_owner
+      ON memory_albums(owner_id, updated_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_local_memory_pages_album
+      ON memory_album_pages(album_id, page_number);
+    CREATE INDEX IF NOT EXISTS idx_local_memory_photos_page
+      ON memory_photos(page_id, position);
+  `,
+  3: `
+  `,
+  4: `
+  `,
+  5: `
+    CREATE TABLE IF NOT EXISTS encyclopedia_species (
+      id TEXT PRIMARY KEY,
+      code TEXT UNIQUE NOT NULL,
+      label_vi TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+
+    INSERT OR IGNORE INTO encyclopedia_species
+      (id, code, label_vi, sort_order, created_at, updated_at)
+    VALUES
+      ('species-dog', 'dog', 'Chó', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+      ('species-cat', 'cat', 'Mèo', 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+      ('species-bird', 'bird', 'Chim', 3, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+      ('species-other', 'other', 'Khác', 4, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+
+    CREATE INDEX IF NOT EXISTS idx_local_breeds_species_name_vi
+      ON breeds(species, lower(trim(name_vi)));
+  `,
+  6: `
+    CREATE TABLE IF NOT EXISTS encyclopedia_species (
+      id TEXT PRIMARY KEY,
+      code TEXT UNIQUE NOT NULL,
+      label_vi TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_local_breeds_species_name_vi
+      ON breeds(species, lower(trim(name_vi)));
+  `,
+  7: `
+  `,
 };
 
 let dbInstance: SQLite.SQLiteDatabase | null = null;
+let dbInitializationPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+
+const SAFE_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+export async function ensureColumn(
+  db: MigrationDatabase,
+  tableName: string,
+  columnName: string,
+  columnDefinition: string,
+): Promise<void> {
+  if (!SAFE_IDENTIFIER.test(tableName) || !SAFE_IDENTIFIER.test(columnName)) {
+    throw new Error(`Invalid identifier: ${tableName}.${columnName}`);
+  }
+
+  const columns = await db.getAllAsync<{ name: string }>(
+    `PRAGMA table_info(${tableName});`,
+  );
+  if (columns.length === 0) {
+    // Table does not exist yet; nothing to alter.
+    return;
+  }
+  if (columns.some((column) => column.name === columnName)) {
+    return;
+  }
+
+  // SQLite does not allow ALTER TABLE ... ADD COLUMN with a non-constant default
+  // such as CURRENT_TIMESTAMP, so add the column with an empty-string default and
+  // backfill existing rows afterwards.
+  const usesTimestampDefault = /DEFAULT\s+CURRENT_TIMESTAMP/i.test(columnDefinition);
+  const safeDefinition = usesTimestampDefault
+    ? columnDefinition.replace(/DEFAULT\s+CURRENT_TIMESTAMP/i, "DEFAULT ''")
+    : columnDefinition;
+
+  await db.execAsync(
+    `ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${safeDefinition};`,
+  );
+
+  if (usesTimestampDefault) {
+    await db.execAsync(
+      `UPDATE ${tableName} SET ${columnName} = CURRENT_TIMESTAMP WHERE ${columnName} = '';`,
+    );
+  }
+}
+
+async function safeStep(label: string, step: () => Promise<void>): Promise<void> {
+  try {
+    await step();
+  } catch (error) {
+    console.warn(`[Database] ${label} failed:`, error);
+  }
+}
+
+const FEATURE_TABLES_SQL: { name: string; sql: string }[] = [
+  {
+    name: 'breeds',
+    sql: `CREATE TABLE IF NOT EXISTS breeds (
+      id TEXT PRIMARY KEY,
+      species TEXT NOT NULL,
+      name_en TEXT NOT NULL,
+      name_vi TEXT NOT NULL,
+      scientific_name TEXT,
+      size_category TEXT,
+      typical_weight_min_kg REAL,
+      typical_weight_max_kg REAL,
+      description TEXT,
+      common_health_issues TEXT,
+      image_url TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT,
+      sync_status TEXT NOT NULL DEFAULT 'synced',
+      last_synced_at TEXT,
+      local_updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );`,
+  },
+  {
+    name: 'breed_encyclopedia_sections',
+    sql: `CREATE TABLE IF NOT EXISTS breed_encyclopedia_sections (
+      id TEXT PRIMARY KEY,
+      breed_id TEXT NOT NULL,
+      section_key TEXT NOT NULL,
+      title TEXT NOT NULL,
+      content TEXT NOT NULL,
+      image_path TEXT,
+      sort_order INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT,
+      sync_status TEXT NOT NULL DEFAULT 'synced',
+      last_synced_at TEXT,
+      local_updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (breed_id, section_key)
+    );`,
+  },
+  {
+    name: 'encyclopedia_species',
+    sql: `CREATE TABLE IF NOT EXISTS encyclopedia_species (
+      id TEXT PRIMARY KEY,
+      code TEXT UNIQUE NOT NULL,
+      label_vi TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );`,
+  },
+  {
+    name: 'memory_albums',
+    sql: `CREATE TABLE IF NOT EXISTS memory_albums (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      cover_image_path TEXT,
+      cover_image_local_uri TEXT,
+      page_count INTEGER NOT NULL DEFAULT 1 CHECK (page_count BETWEEN 1 AND 50),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT,
+      sync_status TEXT NOT NULL DEFAULT 'synced',
+      last_synced_at TEXT,
+      local_updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );`,
+  },
+  {
+    name: 'memory_album_pages',
+    sql: `CREATE TABLE IF NOT EXISTS memory_album_pages (
+      id TEXT PRIMARY KEY,
+      album_id TEXT NOT NULL,
+      page_number INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT,
+      sync_status TEXT NOT NULL DEFAULT 'synced',
+      last_synced_at TEXT,
+      local_updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (album_id, page_number)
+    );`,
+  },
+  {
+    name: 'memory_photos',
+    sql: `CREATE TABLE IF NOT EXISTS memory_photos (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL,
+      album_id TEXT NOT NULL,
+      page_id TEXT NOT NULL,
+      image_path TEXT NOT NULL,
+      image_local_uri TEXT,
+      title TEXT,
+      note TEXT,
+      saved_at TEXT NOT NULL,
+      position INTEGER NOT NULL CHECK (position BETWEEN 0 AND 3),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT,
+      sync_status TEXT NOT NULL DEFAULT 'synced',
+      last_synced_at TEXT,
+      local_updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (page_id, position)
+    );`,
+  },
+];
+
+const SYNC_COLUMNS: [string, string][] = [
+  ['deleted_at', 'TEXT'],
+  ['sync_status', "TEXT NOT NULL DEFAULT 'synced'"],
+  ['last_synced_at', 'TEXT'],
+  ['local_updated_at', 'TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP'],
+];
+
+function syncColumnsFor(table: string): [string, string, string][] {
+  return SYNC_COLUMNS.map(([column, definition]) => [table, column, definition]);
+}
+
+const FEATURE_COLUMNS: [string, string, string][] = [
+  ['breeds', 'scientific_name', 'TEXT'],
+  ['breeds', 'sync_status', "TEXT NOT NULL DEFAULT 'synced'"],
+  ['breeds', 'last_synced_at', 'TEXT'],
+  ['breeds', 'local_updated_at', 'TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP'],
+
+  ['breed_encyclopedia_sections', 'image_path', 'TEXT'],
+  ...syncColumnsFor('breed_encyclopedia_sections'),
+
+  ['encyclopedia_species', 'sort_order', 'INTEGER NOT NULL DEFAULT 0'],
+  ['encyclopedia_species', 'deleted_at', 'TEXT'],
+
+  ['memory_albums', 'cover_image_path', 'TEXT'],
+  ['memory_albums', 'cover_image_local_uri', 'TEXT'],
+  [
+    'memory_albums',
+    'page_count',
+    'INTEGER NOT NULL DEFAULT 1 CHECK (page_count BETWEEN 1 AND 50)',
+  ],
+  ...syncColumnsFor('memory_albums'),
+
+  ...syncColumnsFor('memory_album_pages'),
+
+  ['memory_photos', 'image_local_uri', 'TEXT'],
+  ['memory_photos', 'title', 'TEXT'],
+  ['memory_photos', 'note', 'TEXT'],
+  ...syncColumnsFor('memory_photos'),
+];
+
+const FEATURE_INDEXES_SQL: string[] = [
+  `CREATE INDEX IF NOT EXISTS idx_local_encyclopedia_breed
+     ON breed_encyclopedia_sections(breed_id, sort_order);`,
+  `CREATE INDEX IF NOT EXISTS idx_local_memory_albums_owner
+     ON memory_albums(owner_id, updated_at DESC);`,
+  `CREATE INDEX IF NOT EXISTS idx_local_memory_pages_album
+     ON memory_album_pages(album_id, page_number);`,
+  `CREATE INDEX IF NOT EXISTS idx_local_memory_photos_page
+     ON memory_photos(page_id, position);`,
+  `CREATE INDEX IF NOT EXISTS idx_local_breeds_species_name_vi
+     ON breeds(species, lower(trim(name_vi)));`,
+];
+
+/**
+ * Idempotent schema for Memory Gallery & Pet Encyclopedia.
+ * Every step is isolated so a single failure never prevents other tables/columns
+ * from being created, and it never throws.
+ */
+export async function ensureFeatureSchema(db: MigrationDatabase): Promise<void> {
+  for (const table of FEATURE_TABLES_SQL) {
+    await safeStep(`create table ${table.name}`, () => db.execAsync(table.sql));
+  }
+
+  for (const [table, column, definition] of FEATURE_COLUMNS) {
+    await safeStep(`ensure column ${table}.${column}`, () =>
+      ensureColumn(db, table, column, definition),
+    );
+  }
+
+  for (const sql of FEATURE_INDEXES_SQL) {
+    await safeStep('create index', () => db.execAsync(sql));
+  }
+
+  await safeStep('seed encyclopedia_species', () =>
+    db.execAsync(`
+      INSERT OR IGNORE INTO encyclopedia_species
+        (id, code, label_vi, sort_order, created_at, updated_at)
+      VALUES
+        ('species-dog', 'dog', 'Chó', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+        ('species-cat', 'cat', 'Mèo', 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+        ('species-bird', 'bird', 'Chim', 3, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+        ('species-other', 'other', 'Khác', 4, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+    `),
+  );
+}
+
+async function runMigration(
+  db: MigrationDatabase,
+  version: number,
+): Promise<void> {
+  // Only the versioned SQL lives inside the transaction. Feature schema repair is
+  // idempotent and runs separately (see getDatabase) so a failure there can never
+  // roll back the tables created by the migration itself.
+  await db.withTransactionAsync(async () => {
+    const sql = MIGRATION_SQL[version];
+    if (sql && sql.trim()) {
+      await db.execAsync(sql);
+    }
+
+    await db.execAsync(`PRAGMA user_version = ${version};`);
+  });
+}
+
+export async function runDatabaseMigrations(
+  db: MigrationDatabase,
+  startingVersion = 0,
+): Promise<number> {
+  let currentVersion = startingVersion;
+
+  for (let version = currentVersion + 1; version <= CURRENT_DB_VERSION; version++) {
+    try {
+      await runMigration(db, version);
+      currentVersion = version;
+    } catch (error) {
+      console.warn(`[Database] Migration ${version} failed; existing tables remain usable.`, error);
+      break;
+    }
+  }
+
+  return currentVersion;
+}
 
 /**
  * Get or initialize the SQLite database connection.
@@ -180,48 +580,47 @@ export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
     return dbInstance;
   }
 
-  const db = await SQLite.openDatabaseAsync(DB_NAME);
+  if (!dbInitializationPromise) {
+    dbInitializationPromise = (async () => {
+      const db = await SQLite.openDatabaseAsync(DB_NAME);
 
-  // Read current schema version
-  const versionResult = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;');
-  const currentVersion = versionResult?.user_version ?? 0;
-
-  if (currentVersion < CURRENT_DB_VERSION) {
-    // Run incremental migrations
-    for (let v = currentVersion + 1; v <= CURRENT_DB_VERSION; v++) {
-      const sql = MIGRATIONS[v];
-      if (sql) {
-        await db.execAsync(sql);
+      try {
+        const versionResult = await db.getFirstAsync<{ user_version: number }>(
+          'PRAGMA user_version;',
+        );
+        await runDatabaseMigrations(db, versionResult?.user_version ?? 0);
+      } catch (error) {
+        console.warn('[Database] Initialization failed; core tables remain available.', error);
       }
-    }
-    await db.execAsync(`PRAGMA user_version = ${CURRENT_DB_VERSION};`);
-  }
 
-  // Ensure missing columns in existing local SQLite tables
-  try {
-    const tableInfo = await db.getAllAsync<{ name: string }>('PRAGMA table_info(articles);');
-    const existingCols = new Set(tableInfo.map((c) => c.name));
-
-    const requiredCols: Array<{ name: string; type: string }> = [
-      { name: 'deleted_at', type: 'TEXT' },
-      { name: 'sync_status', type: "TEXT NOT NULL DEFAULT 'synced'" },
-      { name: 'last_synced_at', type: 'TEXT' },
-      { name: 'local_updated_at', type: 'TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP' },
-      { name: 'category_name', type: 'TEXT' },
-    ];
-
-    for (const col of requiredCols) {
-      if (!existingCols.has(col.name)) {
-        await db.execAsync(`ALTER TABLE articles ADD COLUMN ${col.name} ${col.type};`);
+      // Safety net: ensure Memory Gallery & Encyclopedia tables/columns exist even if
+      // PRAGMA user_version was already advanced in an earlier build.
+      try {
+        await ensureFeatureSchema(db);
+      } catch (error) {
+        console.warn('[Database] Feature schema ensure warning:', error);
       }
-    }
-  } catch (e) {
-    console.warn('[Database] articles column migration warning:', e);
-  }
 
-  // Ensure affiliate tables exist
-  try {
-    await db.execAsync(`
+      // Ensure missing columns in existing local SQLite tables
+      try {
+        const requiredCols: { name: string; type: string }[] = [
+          { name: 'deleted_at', type: 'TEXT' },
+          { name: 'sync_status', type: "TEXT NOT NULL DEFAULT 'synced'" },
+          { name: 'last_synced_at', type: 'TEXT' },
+          { name: 'local_updated_at', type: 'TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP' },
+          { name: 'category_name', type: 'TEXT' },
+        ];
+
+        for (const col of requiredCols) {
+          await ensureColumn(db, 'articles', col.name, col.type);
+        }
+      } catch (e) {
+        console.warn('[Database] articles column migration warning:', e);
+      }
+
+      // Ensure affiliate tables exist
+      try {
+        await db.execAsync(`
       CREATE TABLE IF NOT EXISTS product_categories (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
@@ -259,12 +658,18 @@ export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY (article_id, product_id)
       );
-    `);
-  } catch (e) {
-    console.warn('[Database] affiliate tables migration warning:', e);
+        `);
+      } catch (e) {
+        console.warn('[Database] affiliate tables migration warning:', e);
+      }
+
+      dbInstance = db;
+      return db;
+    })();
   }
 
-  dbInstance = db;
-  return db;
+  return dbInitializationPromise.catch((error) => {
+    dbInitializationPromise = null;
+    throw error;
+  });
 }
-

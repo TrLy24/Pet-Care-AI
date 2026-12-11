@@ -9,12 +9,18 @@ import { InMemoryPetRepository } from '../data/repositories/InMemoryPetRepositor
 import { PetRepositorySupabase } from '../data/repositories/PetRepositorySupabase';
 import { BreedRepositorySupabase } from '../data/repositories/BreedRepositorySupabase';
 import { VaccinationRepositorySupabase } from '../data/repositories/VaccinationRepositorySupabase';
-import { ArticleRepositorySupabase, articleRepository } from '../data/repositories/ArticleRepositorySupabase';
-import { AffiliateProductRepositorySupabase, affiliateProductRepository } from '../data/repositories/AffiliateProductRepositorySupabase';
+import { articleRepository } from '../data/repositories/ArticleRepositorySupabase';
+import { affiliateProductRepository } from '../data/repositories/AffiliateProductRepositorySupabase';
+import { MemoryGalleryRepositoryMock } from '../data/repositories/MemoryGalleryRepositoryMock';
+import { MemoryGalleryRepositorySupabase } from '../data/repositories/MemoryGalleryRepositorySupabase';
+import { PetEncyclopediaRepositoryMock } from '../data/repositories/PetEncyclopediaRepositoryMock';
+import { PetEncyclopediaRepositorySupabase } from '../data/repositories/PetEncyclopediaRepositorySupabase';
 import type { AuthRepository } from '../domain/repositories/AuthRepository';
 import type { PetRepository } from '../domain/repositories/PetRepository';
 import type { BreedRepository } from '../domain/repositories/BreedRepository';
 import type { VaccinationRepository } from '../domain/repositories/VaccinationRepository';
+import type { MemoryGalleryRepository } from '../domain/repositories/MemoryGalleryRepository';
+import type { PetEncyclopediaRepository } from '../domain/repositories/PetEncyclopediaRepository';
 import { ForgotPasswordUseCase } from '../domain/usecases/ForgotPasswordUseCase';
 import { GetPets } from '../domain/usecases/GetPets';
 import { LoginUseCase } from '../domain/usecases/LoginUseCase';
@@ -22,6 +28,7 @@ import { LogoutUseCase } from '../domain/usecases/LogoutUseCase';
 import { RegisterUseCase } from '../domain/usecases/RegisterUseCase';
 import { RestoreSessionUseCase } from '../domain/usecases/RestoreSessionUseCase';
 
+/** Whether to use in-memory implementations. EXPO_PUBLIC_USE_MOCK is authoritative. */
 /** Whether to use mock implementations (default: false when real Supabase is configured) */
 const isRealSupabaseConfigured =
   Boolean(process.env.EXPO_PUBLIC_SUPABASE_URL) &&
@@ -54,10 +61,26 @@ function createVaccinationRepository(): VaccinationRepository {
   return new VaccinationRepositorySupabase();
 }
 
+function createMemoryGalleryRepository(authRepository: AuthRepository): MemoryGalleryRepository {
+  if (USE_MOCK) {
+    return new MemoryGalleryRepositoryMock(authRepository);
+  }
+  return new MemoryGalleryRepositorySupabase();
+}
+
+function createPetEncyclopediaRepository(authRepository: AuthRepository): PetEncyclopediaRepository {
+  if (USE_MOCK) {
+    return new PetEncyclopediaRepositoryMock(authRepository);
+  }
+  return new PetEncyclopediaRepositorySupabase();
+}
+
 const authRepository = createAuthRepository();
 const petRepository = createPetRepository();
 const breedRepository = createBreedRepository();
 const vaccinationRepository = createVaccinationRepository();
+const memoryGalleryRepository = createMemoryGalleryRepository(authRepository);
+const petEncyclopediaRepository = createPetEncyclopediaRepository(authRepository);
 
 // --- Use-case singletons ---
 
@@ -74,6 +97,8 @@ export {
   petRepository,
   breedRepository,
   vaccinationRepository,
+  memoryGalleryRepository,
+  petEncyclopediaRepository,
   articleRepository,
   affiliateProductRepository,
 };

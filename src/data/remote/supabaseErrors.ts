@@ -100,3 +100,7 @@ export function mapSupabaseError(error: AuthError | Error | unknown): string {
   return message || 'Đã xảy ra lỗi. Vui lòng thử lại sau ít phút.';
 }
 
+export function isSupabaseNetworkError(error: unknown): boolean {
+  return mapSupabaseError(error).includes('Không thể kết nối đến máy chủ');
+}
+

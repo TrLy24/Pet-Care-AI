@@ -37,6 +37,22 @@ mockUsers.set('demo@pawcare.vn', {
   password: 'Demo@123',
 });
 
+/** Pre-seed a demo admin for testing encyclopedia management in mock mode */
+mockUsers.set('admin@pawcare.vn', {
+  user: {
+    id: 'mock-admin-001',
+    email: 'admin@pawcare.vn',
+    fullName: 'Quản trị viên PawCare',
+    phone: '0900000000',
+    role: 'admin',
+    avatarUrl: null,
+    preferredTheme: 'system',
+    petPreferences: ['dog', 'cat'],
+    createdAt: new Date().toISOString(),
+  },
+  password: 'Admin@123',
+});
+
 /** The mock OTP that always works */
 const MOCK_VALID_OTP = '123456';
 
