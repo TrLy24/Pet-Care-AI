@@ -15,8 +15,10 @@ export class ForgotPasswordUseCase {
 
   /** Step 2: Verify the OTP code */
   async verifyOtp(email: string, otp: string): Promise<void> {
-    if (otp.length !== 6) throw new Error('Mã xác nhận phải có 6 chữ số');
-    return this.authRepository.verifyResetOtp(email.trim().toLowerCase(), otp);
+    if (!email.trim()) throw new Error('Email không được để trống');
+    const cleanOtp = otp.trim();
+    if (!/^\d{6}$/.test(cleanOtp)) throw new Error('Mã xác nhận phải có 6 chữ số');
+    return this.authRepository.verifyResetOtp(email.trim().toLowerCase(), cleanOtp);
   }
 
   /** Step 3: Set a new password */

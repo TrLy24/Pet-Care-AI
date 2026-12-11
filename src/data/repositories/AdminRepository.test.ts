@@ -196,5 +196,146 @@ describe('AdminRepository (Cổng Quản trị Hệ thống)', () => {
       expect(users[1].petCount).toBe(1);
     });
   });
+
+  describe('4. Master registry and deletion authorization', () => {
+    it('maps pet records with their owner details for the admin registry', async () => {
+      const petQuery = {
+        select: jest.fn(),
+        is: jest.fn(),
+        order: jest.fn().mockResolvedValue({
+          data: [{
+            id: 'pet-1',
+            name: 'Milo',
+            species: 'dog',
+            breed_name_custom: 'Beagle',
+            sex: 'male',
+            is_neutered: true,
+            birth_date: null,
+            current_weight_kg: '12.5',
+            activity_level: null,
+            photo_url: null,
+            owner_id: 'owner-1',
+            created_at: '2026-12-01T00:00:00Z',
+          }],
+          error: null,
+        }),
+      };
+      petQuery.select.mockReturnValue(petQuery);
+      petQuery.is.mockReturnValue(petQuery);
+
+      const ownerQuery = {
+        select: jest.fn(),
+        is: jest.fn().mockResolvedValue({
+          data: [{ id: 'owner-1', full_name: 'Pet Owner', phone: '555-0100' }],
+          error: null,
+        }),
+      };
+      ownerQuery.select.mockReturnValue(ownerQuery);
+
+      (supabase.from as jest.Mock).mockImplementation((table: string) => (
+        table === 'pets' ? petQuery : ownerQuery
+      ));
+
+      await expect(repo.getAllPets()).resolves.toEqual([
+        expect.objectContaining({
+          id: 'pet-1',
+          name: 'Milo',
+          breedName: 'Beagle',
+          weightKg: 12.5,
+          activityLevel: 'moderate',
+          ownerName: 'Pet Owner',
+          ownerPhone: '555-0100',
+        }),
+      ]);
+      expect(petQuery.is).toHaveBeenCalledWith('deleted_at', null);
+      expect(ownerQuery.is).toHaveBeenCalledWith('deleted_at', null);
+    });
+
+    it('maps vaccination records with pet/owner names and due status', async () => {
+      const recordQuery = {
+        select: jest.fn(),
+        is: jest.fn(),
+        order: jest.fn().mockResolvedValue({
+          data: [{
+            id: 'vaccination-1',
+            pet_id: 'pet-1',
+            type: 'vaccine',
+            name: 'Rabies',
+            administered_at: '2026-01-01T00:00:00Z',
+            next_due_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+            vet_clinic: null,
+            note: null,
+            created_at: '2026-01-01T00:00:00Z',
+          }],
+          error: null,
+        }),
+      };
+      recordQuery.select.mockReturnValue(recordQuery);
+      recordQuery.is.mockReturnValue(recordQuery);
+
+      const petsQuery = {
+        select: jest.fn(),
+        is: jest.fn().mockResolvedValue({
+          data: [{ id: 'pet-1', name: 'Milo', species: 'dog', owner_id: 'owner-1' }],
+          error: null,
+        }),
+      };
+      petsQuery.select.mockReturnValue(petsQuery);
+
+      const ownersQuery = {
+        select: jest.fn(),
+        is: jest.fn().mockResolvedValue({
+          data: [{ id: 'owner-1', full_name: 'Pet Owner' }],
+          error: null,
+        }),
+      };
+      ownersQuery.select.mockReturnValue(ownersQuery);
+
+      (supabase.from as jest.Mock).mockImplementation((table: string) => {
+        if (table === 'vaccinations') return recordQuery;
+        if (table === 'pets') return petsQuery;
+        return ownersQuery;
+      });
+
+      await expect(repo.getAllVaccinations()).resolves.toEqual([
+        expect.objectContaining({
+          id: 'vaccination-1',
+          petId: 'pet-1',
+          petName: 'Milo',
+          petSpecies: 'dog',
+          ownerName: 'Pet Owner',
+          status: 'overdue',
+        }),
+      ]);
+    });
+
+    it('denies non-admin and self account deletion before making a database request', async () => {
+      (useAuthStore.getState as jest.Mock).mockReturnValue({
+        user: { id: 'owner-1', role: 'owner' },
+      });
+      await expect(repo.deleteUser('owner-2')).resolves.toBe(false);
+      expect(supabase.from).not.toHaveBeenCalled();
+
+      (useAuthStore.getState as jest.Mock).mockReturnValue({
+        user: { id: 'admin-1', role: 'admin' },
+      });
+      await expect(repo.deleteUser('admin-1')).resolves.toBe(false);
+      expect(supabase.from).not.toHaveBeenCalled();
+    });
+
+    it('soft-deletes another account when the current user is an admin', async () => {
+      (useAuthStore.getState as jest.Mock).mockReturnValue({
+        user: { id: 'admin-1', role: 'admin' },
+      });
+      const eq = jest.fn().mockResolvedValue({ error: null });
+      const update = jest.fn().mockReturnValue({ eq });
+      (supabase.from as jest.Mock).mockReturnValue({ update });
+
+      await expect(repo.deleteUser('owner-2')).resolves.toBe(true);
+      expect(supabase.from).toHaveBeenCalledWith('profiles');
+      expect(update).toHaveBeenCalledWith({ deleted_at: expect.any(String) });
+      expect(eq).toHaveBeenCalledWith('id', 'owner-2');
+    });
+  });
 });
 

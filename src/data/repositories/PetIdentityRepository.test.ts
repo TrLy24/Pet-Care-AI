@@ -64,4 +64,70 @@ describe('PetIdentityRepository', () => {
       public_message: null,
     })).rejects.toThrow('20261210000010_pet_identity_and_feedback.sql');
   });
+
+  it('fetches only the public fields for an enabled token', async () => {
+    const publicProfile = {
+      public_name: 'Milo',
+      public_species: 'dog',
+      public_breed: null,
+      public_photo_url: null,
+      public_message: 'Please call the finder',
+    };
+    const query = {
+      select: jest.fn(),
+      eq: jest.fn(),
+      maybeSingle: jest.fn().mockResolvedValue({ data: publicProfile, error: null }),
+    };
+    query.select.mockReturnValue(query);
+    query.eq.mockReturnValue(query);
+    (supabase.from as jest.Mock).mockReturnValue(query);
+    const repository = new PetIdentityRepository();
+
+    await expect(repository.getPublicProfile('token-1')).resolves.toEqual(publicProfile);
+    expect(supabase.from).toHaveBeenCalledWith('pet_public_profiles');
+    expect(query.select).toHaveBeenCalledWith(
+      'public_name, public_species, public_breed, public_photo_url, public_message',
+    );
+    expect(query.eq).toHaveBeenNthCalledWith(1, 'public_token', 'token-1');
+    expect(query.eq).toHaveBeenNthCalledWith(2, 'is_enabled', true);
+  });
+
+  it('trims found-pet report fields and converts an empty contact to null', async () => {
+    const repository = new PetIdentityRepository();
+    (supabase.rpc as jest.Mock).mockResolvedValue({ error: null });
+
+    await repository.reportFoundPet('token-1', '  Main Park  ', '  Found the dog  ', '  ');
+
+    expect(supabase.rpc).toHaveBeenCalledWith('submit_pet_found_report', {
+      p_public_token: 'token-1',
+      p_found_location: 'Main Park',
+      p_message: 'Found the dog',
+      p_contact_info: null,
+    });
+  });
+
+  it('disables the public profile with the pet-specific RPC', async () => {
+    const repository = new PetIdentityRepository();
+    (supabase.rpc as jest.Mock).mockResolvedValue({ error: null });
+
+    await expect(repository.disableOwnerProfile('pet-1')).resolves.toBeUndefined();
+    expect(supabase.rpc).toHaveBeenCalledWith('disable_pet_public_profile', { p_pet_id: 'pet-1' });
+  });
+
+  it('loads found reports only for the requested pet in newest-first order', async () => {
+    const reports = [{ id: 'report-1', found_location: 'Park', created_at: '2026-12-10T10:00:00Z' }];
+    const query = {
+      select: jest.fn(),
+      eq: jest.fn(),
+      order: jest.fn().mockResolvedValue({ data: reports, error: null }),
+    };
+    query.select.mockReturnValue(query);
+    query.eq.mockReturnValue(query);
+    (supabase.from as jest.Mock).mockReturnValue(query);
+    const repository = new PetIdentityRepository();
+
+    await expect(repository.getFoundReports('pet-1')).resolves.toEqual(reports);
+    expect(query.eq).toHaveBeenCalledWith('pet_id', 'pet-1');
+    expect(query.order).toHaveBeenCalledWith('created_at', { ascending: false });
+  });
 });

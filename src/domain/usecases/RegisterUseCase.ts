@@ -21,8 +21,9 @@ export class RegisterUseCase {
 
   async verifyOtp(email: string, otp: string): Promise<LoginResult> {
     if (!email.trim()) throw new Error('Email không được để trống');
-    if (!otp.trim() || otp.length !== 6) throw new Error('Mã OTP phải có đúng 6 chữ số');
-    return this.authRepository.verifySignUpOtp(email.trim().toLowerCase(), otp.trim());
+    const cleanOtp = otp.trim();
+    if (!/^\d{6}$/.test(cleanOtp)) throw new Error('Mã OTP phải có đúng 6 chữ số');
+    return this.authRepository.verifySignUpOtp(email.trim().toLowerCase(), cleanOtp);
   }
 
   async resendOtp(email: string): Promise<void> {
