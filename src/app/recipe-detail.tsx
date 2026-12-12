@@ -161,7 +161,7 @@ export default function RecipeDetailScreen() {
         `Đã tạo nhắc nhở cho bé ${targetPet.name} vào 11:30 hôm nay.`,
         [
           { text: 'Ở lại trang', style: 'cancel' },
-          { text: 'Xem Trang chủ', onPress: () => router.push('/(app)') },
+          { text: 'Xem Trang chủ', onPress: () => router.push('/(app)' as any) },
         ],
       );
     } catch {
