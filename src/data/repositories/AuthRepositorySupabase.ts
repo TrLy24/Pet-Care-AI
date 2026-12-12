@@ -16,6 +16,9 @@ import { OutboxDao } from '../local/OutboxDao';
 WebBrowser.maybeCompleteAuthSession();
 
 export class AuthRepositorySupabase implements AuthRepository {
+  /** Cờ đánh dấu phiên OAuth đang chờ openAuthSessionAsync để tránh _layout.tsx đổi mã trùng */
+  static isOAuthInProgress = false;
+
   /**
    * Helper: Fetch extra profile fields from public.profiles
    */
@@ -196,7 +199,7 @@ export class AuthRepositorySupabase implements AuthRepository {
 
   async signInWithGoogle(): Promise<LoginResult | null> {
     try {
-      const redirectUrl = Linking.createURL('/auth/callback');
+      const redirectUrl = Linking.createURL('auth/callback');
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
@@ -213,7 +216,13 @@ export class AuthRepositorySupabase implements AuthRepository {
         throw new Error('Không thể khởi tạo phiên đăng nhập Google');
       }
 
-      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
+      AuthRepositorySupabase.isOAuthInProgress = true;
+      let result: WebBrowser.WebBrowserAuthSessionResult;
+      try {
+        result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
+      } finally {
+        AuthRepositorySupabase.isOAuthInProgress = false;
+      }
 
       if (result.type === 'success' && result.url) {
         // Parse params from redirect

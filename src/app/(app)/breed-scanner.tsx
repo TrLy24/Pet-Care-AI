@@ -27,6 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useNetInfo } from '@react-native-community/netinfo';
 
 import { useAppTheme } from '@/presentation/theme';
@@ -162,6 +163,11 @@ export default function BreedScannerScreen() {
   const [selectedImageUri, setSelectedImageUri] = useState<string | null>(null);
   const [selectedResult, setSelectedResult] = useState<BreedAnalysisResult | null>(SAMPLE_PRESETS[0].result);
   const [activeBreedId, setActiveBreedId] = useState<string | null>(null);
+  const [showCameraModal, setShowCameraModal] = useState(false);
+  const [cameraFacing, setCameraFacing] = useState<'back' | 'front'>('back');
+  const [isTakingPhoto, setIsTakingPhoto] = useState(false);
+  const cameraRef = useRef<CameraView | null>(null);
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
 
   /**
    * Health ping to the AI Backend (tự động thử các IP khả dụng)
@@ -459,30 +465,47 @@ export default function BreedScannerScreen() {
 
 
   /**
-   * Open Camera to take a live photo
+   * Open In-App Camera to take a live photo (avoids Android killing the app when launching external system Camera)
    */
   const handleLaunchCamera = async () => {
     try {
-      const { status } = await ImagePicker.requestCameraPermissionsAsync();
-      if (status !== 'granted') {
+      const granted = cameraPermission?.granted
+        ? true
+        : (await requestCameraPermission()).granted;
+
+      if (!granted) {
         Alert.alert('Cấp quyền camera', 'Vui lòng cấp quyền truy cập Camera trong cài đặt để chụp ảnh thú cưng.');
         return;
       }
 
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ['images'],
-        allowsEditing: false, // Tắt cropper rời để tránh Android kill app khi mở camera
-        quality: 0.7,
-        base64: false, // Không tốn RAM tạo base64 khổng lồ
-      });
-
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        const asset = result.assets[0];
-        setSelectedImageUri(asset.uri);
-        await uploadAndPredict(asset.uri, asset.base64);
-      }
+      setCameraFacing('back');
+      setShowCameraModal(true);
     } catch (error: any) {
       Alert.alert('Lỗi Camera', error.message || 'Không thể mở máy ảnh.');
+    }
+  };
+
+  /**
+   * Capture photo directly inside the in-app CameraView modal
+   */
+  const handleCaptureInAppPhoto = async () => {
+    if (!cameraRef.current || isTakingPhoto) return;
+    setIsTakingPhoto(true);
+    try {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      const photo = await cameraRef.current.takePictureAsync({
+        quality: 0.75,
+        base64: false,
+      });
+      setShowCameraModal(false);
+      if (photo?.uri) {
+        setSelectedImageUri(photo.uri);
+        await uploadAndPredict(photo.uri);
+      }
+    } catch (error: any) {
+      Alert.alert('Lỗi chụp ảnh', error?.message || 'Không thể chụp ảnh, vui lòng thử lại.');
+    } finally {
+      setIsTakingPhoto(false);
     }
   };
 
@@ -1288,6 +1311,101 @@ export default function BreedScannerScreen() {
                 <Text style={[typo.labelLarge, { color: colors.onPrimary }]}>Lưu & Thử kết nối</Text>
               </Pressable>
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* In-App Camera Modal (prevents Android from killing the app on low-memory devices) */}
+      <Modal
+        visible={showCameraModal}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setShowCameraModal(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: '#000' }}>
+          <CameraView
+            ref={cameraRef}
+            style={{ flex: 1 }}
+            facing={cameraFacing}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              top: insets.top + 12,
+              left: 16,
+              right: 16,
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <Pressable
+              onPress={() => setShowCameraModal(false)}
+              style={{
+                backgroundColor: 'rgba(0,0,0,0.55)',
+                paddingHorizontal: 14,
+                paddingVertical: 8,
+                borderRadius: 20,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <MaterialCommunityIcons name="close" size={20} color="#FFF" />
+              <Text style={{ color: '#FFF', fontWeight: '700' }}>Đóng</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setCameraFacing((prev) => (prev === 'back' ? 'front' : 'back'))}
+              style={{
+                backgroundColor: 'rgba(0,0,0,0.55)',
+                padding: 10,
+                borderRadius: 24,
+              }}
+            >
+              <MaterialCommunityIcons name="camera-flip-outline" size={22} color="#FFF" />
+            </Pressable>
+          </View>
+
+          <View
+            style={{
+              position: 'absolute',
+              bottom: insets.bottom + 28,
+              left: 0,
+              right: 0,
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ color: '#FFF', fontSize: 13, marginBottom: 14, backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12 }}>
+              Đưa thú cưng vào khung hình rồi bấm chụp
+            </Text>
+            <Pressable
+              onPress={handleCaptureInAppPhoto}
+              disabled={isTakingPhoto}
+              style={{
+                width: 74,
+                height: 74,
+                borderRadius: 37,
+                borderWidth: 4,
+                borderColor: '#FFF',
+                backgroundColor: isTakingPhoto ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.25)',
+                justifyContent: 'center',
+                alignItems: 'center',
+              }}
+            >
+              <View
+                style={{
+                  width: 58,
+                  height: 58,
+                  borderRadius: 29,
+                  backgroundColor: '#FFF',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+              >
+                {isTakingPhoto && <ActivityIndicator color={colors.primary} />}
+              </View>
+            </Pressable>
           </View>
         </View>
       </Modal>

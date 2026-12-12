@@ -28,6 +28,7 @@ import {
 import { ThemeProvider, useAppTheme } from '../presentation/theme';
 import { useAuthStore } from '../presentation/stores/useAuthStore';
 import * as Linking from 'expo-linking';
+import { AuthRepositorySupabase } from '../data/repositories/AuthRepositorySupabase';
 import { supabase } from '../data/remote/supabaseClient';
 import { FloatingAssistantBubble } from '../presentation/components/FloatingAssistantBubble';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -76,6 +77,11 @@ function RootNavigator() {
         parsed.step === 'new-password' ||
         urlStr.includes('recovery') ||
         urlStr.includes('forgot-password');
+
+      // Tránh xung đột đổi mã PKCE 2 lần khi AuthRepositorySupabase.signInWithGoogle đang chờ openAuthSessionAsync
+      if (!isRecovery && urlStr.includes('auth/callback') && AuthRepositorySupabase.isOAuthInProgress) {
+        return;
+      }
 
       if (isRecovery) {
         useAuthStore.setState({ forgotPasswordStep: 'new-password' });
