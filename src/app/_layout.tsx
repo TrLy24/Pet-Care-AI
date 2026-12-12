@@ -255,6 +255,20 @@ function RootNavigator() {
           }}
         />
         <Stack.Screen
+          name="recipes"
+          options={{
+            title: 'Công thức nấu ăn',
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="recipe-detail"
+          options={{
+            title: 'Chi tiết công thức',
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
           name="admin"
           options={{
             animation: 'slide_from_right',

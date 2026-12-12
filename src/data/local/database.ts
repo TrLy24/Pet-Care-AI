@@ -264,6 +264,42 @@ export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
     console.warn('[Database] affiliate tables migration warning:', e);
   }
 
+  // Ensure pet_recipes table exists
+  try {
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS pet_recipes (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        slug TEXT NOT NULL,
+        description TEXT,
+        species TEXT NOT NULL DEFAULT 'all',
+        life_stage TEXT NOT NULL DEFAULT 'all',
+        prep_time_minutes INTEGER NOT NULL DEFAULT 15,
+        servings_base_weight_kg REAL NOT NULL DEFAULT 5.0,
+        calories_per_serving REAL NOT NULL DEFAULT 200,
+        ingredients TEXT NOT NULL DEFAULT '[]',
+        steps TEXT NOT NULL DEFAULT '[]',
+        nutrition_notes TEXT,
+        toxic_warnings TEXT,
+        cover_image_url TEXT,
+        status TEXT NOT NULL DEFAULT 'draft',
+        created_by TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT,
+        sync_status TEXT NOT NULL DEFAULT 'synced',
+        last_synced_at TEXT,
+        local_updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_local_pet_recipes_species ON pet_recipes(species);
+      CREATE INDEX IF NOT EXISTS idx_local_pet_recipes_life_stage ON pet_recipes(life_stage);
+      CREATE INDEX IF NOT EXISTS idx_local_pet_recipes_status ON pet_recipes(status);
+    `);
+  } catch (e) {
+    console.warn('[Database] pet_recipes table migration warning:', e);
+  }
+
   dbInstance = db;
   return db;
 }

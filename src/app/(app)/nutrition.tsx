@@ -23,7 +23,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import { useAppTheme } from '@/presentation/theme';
 import { usePetStore } from '@/presentation/stores/usePetStore';
@@ -1014,6 +1014,49 @@ export default function NutritionScreen() {
             </View>
           </View>
         </View>
+
+        {/* Home-cooked Pet Recipes Entry Banner */}
+        <Pressable
+          onPress={() => {
+            void Haptics.selectionAsync();
+            router.push('/recipes');
+          }}
+          style={({ pressed }) => [
+            styles.card,
+            {
+              backgroundColor: colors.primaryContainer,
+              borderColor: colors.primary,
+              borderRadius: radius.xl,
+              padding: spacing.md,
+              marginTop: spacing.md,
+              flexDirection: 'row',
+              alignItems: 'center',
+              opacity: pressed ? 0.92 : 1,
+            },
+          ]}
+        >
+          <View
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 14,
+              backgroundColor: colors.primary,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <MaterialCommunityIcons name="pot-steam" size={26} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <Text style={[typo.titleSmall, { color: colors.primary, fontWeight: '800' }]}>
+              Cẩm nang Công thức nấu ăn tươi tại nhà
+            </Text>
+            <Text style={[typo.bodySmall, { color: colors.text, marginTop: 2 }]}>
+              Tự động quy đổi nguyên liệu theo {calculationResult.merKcal} kcal/ngày của bé
+            </Text>
+          </View>
+          <MaterialCommunityIcons name="chevron-right" size={24} color={colors.primary} />
+        </Pressable>
       </ScrollView>
 
       {/* Full 37-Breed Selection Modal */}

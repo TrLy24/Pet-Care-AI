@@ -15,6 +15,7 @@ import { VaccinationDao } from '../local/VaccinationDao';
 import { CareReminderDao } from '../local/CareReminderDao';
 import { ArticleDao } from '../local/ArticleDao';
 import { AffiliateProductDao } from '../local/AffiliateProductDao';
+import { RecipeDao } from '../local/RecipeDao';
 import { supabase } from '../remote/supabaseClient';
 
 export interface RemoteSyncClient {
@@ -28,8 +29,26 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 const VALID_REMINDER_KINDS = ['vaccination', 'deworming', 'recheck', 'custom'];
 const VALID_REPEAT_RULES = ['none', 'monthly', 'quarterly', 'yearly'];
+const VALID_RECIPE_SPECIES = ['all', 'dog', 'cat'];
+const VALID_RECIPE_LIFE_STAGES = ['all', 'puppy_kitten', 'adult', 'senior'];
+const VALID_RECIPE_STATUSES = ['draft', 'published', 'hidden'];
 
-async function sanitizeServerPayload(
+function parseJsonArraySafe(value: unknown): unknown[] {
+  if (Array.isArray(value)) {
+    return value;
+  }
+  if (typeof value === 'string' && value.trim()) {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+export async function sanitizeServerPayload(
   table: string,
   payload: Record<string, any>,
 ): Promise<Record<string, any>> {
@@ -124,6 +143,39 @@ async function sanitizeServerPayload(
     }
     delete serverPayload.category_name;
     delete serverPayload.article_ids;
+  } else if (table === 'pet_recipes') {
+    if (serverPayload.species && !VALID_RECIPE_SPECIES.includes(serverPayload.species)) {
+      serverPayload.species = 'all';
+    }
+    if (serverPayload.life_stage && !VALID_RECIPE_LIFE_STAGES.includes(serverPayload.life_stage)) {
+      serverPayload.life_stage = 'all';
+    }
+    if (serverPayload.status && !VALID_RECIPE_STATUSES.includes(serverPayload.status)) {
+      serverPayload.status = 'draft';
+    }
+    if (serverPayload.prep_time_minutes !== undefined) {
+      serverPayload.prep_time_minutes = Math.max(1, Math.round(Number(serverPayload.prep_time_minutes) || 15));
+    }
+    if (serverPayload.servings_base_weight_kg !== undefined) {
+      serverPayload.servings_base_weight_kg = Number(serverPayload.servings_base_weight_kg) || 5.0;
+    }
+    if (serverPayload.calories_per_serving !== undefined) {
+      serverPayload.calories_per_serving = Number(serverPayload.calories_per_serving) || 200;
+    }
+    if (serverPayload.ingredients !== undefined) {
+      serverPayload.ingredients = parseJsonArraySafe(serverPayload.ingredients).map((item: any) => ({
+        name: String(item?.name ?? ''),
+        amount: Number(item?.amount) || 0,
+        unit: String(item?.unit ?? 'g'),
+        isOptional: Boolean(item?.isOptional),
+      }));
+    }
+    if (serverPayload.steps !== undefined) {
+      serverPayload.steps = parseJsonArraySafe(serverPayload.steps).map((step: any, index: number) => ({
+        order: Number(step?.order) || index + 1,
+        instruction: String(step?.instruction ?? ''),
+      }));
+    }
   }
 
   return serverPayload;
@@ -203,11 +255,13 @@ export class SyncEngine {
   private readonly careReminderDao: CareReminderDao;
   private readonly articleDao: ArticleDao;
   private readonly affiliateProductDao: AffiliateProductDao;
+  private readonly recipeDao: RecipeDao;
   private isSyncing = false;
 
   constructor(
     private readonly db: SQLiteDatabase,
     private readonly remoteClient: RemoteSyncClient = defaultSupabaseRemoteClient,
+    recipeDao?: RecipeDao,
   ) {
     this.outboxDao = new OutboxDao(db);
     this.petDao = new PetDao(db);
@@ -216,6 +270,7 @@ export class SyncEngine {
     this.careReminderDao = new CareReminderDao(db);
     this.articleDao = new ArticleDao(db);
     this.affiliateProductDao = new AffiliateProductDao(db);
+    this.recipeDao = recipeDao ?? new RecipeDao(db);
   }
 
   /**
@@ -270,6 +325,8 @@ export class SyncEngine {
           await this.articleDao.markSynced(entry.entity_id);
         } else if (entry.entity_table === 'affiliate_products') {
           await this.affiliateProductDao.markSynced(entry.entity_id);
+        } else if (entry.entity_table === 'pet_recipes') {
+          await this.recipeDao.markSynced(entry.entity_id);
         }
         pushedCount++;
       } catch (err: any) {
@@ -318,6 +375,9 @@ export class SyncEngine {
       } else if (tableName === 'affiliate_products') {
         await this.affiliateProductDao.upsertFromRemote(row);
         updatedCount++;
+      } else if (tableName === 'pet_recipes') {
+        await this.recipeDao.upsertFromRemote(row);
+        updatedCount++;
       }
     }
 
@@ -352,6 +412,7 @@ export class SyncEngine {
       const remindersPull = await this.pullTable('reminders');
       const articlesPull = await this.pullTable('articles').catch(() => ({ updatedCount: 0 }));
       const productsPull = await this.pullTable('affiliate_products').catch(() => ({ updatedCount: 0 }));
+      const recipesPull = await this.pullTable('pet_recipes').catch(() => ({ updatedCount: 0 }));
 
       const pulledCount =
         petsPull.updatedCount +
@@ -359,7 +420,8 @@ export class SyncEngine {
         vaccsPull.updatedCount +
         remindersPull.updatedCount +
         articlesPull.updatedCount +
-        productsPull.updatedCount;
+        productsPull.updatedCount +
+        recipesPull.updatedCount;
 
       return { pushedCount, pulledCount, errors };
     } finally {
