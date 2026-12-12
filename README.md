@@ -253,7 +253,7 @@ Cấu hình các thông số cần thiết:
 EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 EXPO_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
 
-# URL web đã triển khai (tùy chọn; dùng cho liên kết QR mở trang báo tìm thấy trên trình duyệt)
+# Bắt buộc để mọi người quét QR bằng camera và mở trang báo tìm thấy trên trình duyệt
 EXPO_PUBLIC_APP_URL=https://your-deployed-app.example
 
 # Chế độ Mock dữ liệu (false để kết nối Supabase thật)
@@ -263,7 +263,7 @@ EXPO_PUBLIC_USE_MOCK=false
 EXPO_PUBLIC_GEMINI_API_KEY=your_gemini_api_key_here
 ```
 
-Áp dụng migration `supabase/migrations/20261210000010_pet_identity_and_feedback.sql` lên Supabase trước khi dùng Pet ID, báo tìm thấy hoặc quản lý phản hồi. Nếu không cấu hình `EXPO_PUBLIC_APP_URL`, QR dùng liên kết `petcareai://` và thiết bị quét cần cài ứng dụng.
+Áp dụng migration `supabase/migrations/20261210000010_pet_identity_and_feedback.sql` lên Supabase trước khi dùng Pet ID, báo tìm thấy hoặc quản lý phản hồi. Cấu hình `EXPO_PUBLIC_APP_URL` thành URL HTTPS của web đã triển khai để bất kỳ điện thoại nào cũng mở được trang báo tìm thấy bằng trình duyệt. Nếu không cấu hình biến này, QR dùng deep link do Expo tạo theo nền tảng hiện tại; thiết bị quét phải có ứng dụng phù hợp (hoặc Expo Go khi phát triển).
 
 ---
 

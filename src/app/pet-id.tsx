@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { petIdentityRepository, type PetFoundReport, type PetPublicProfile } from '@/data/repositories/PetIdentityRepository';
 import { usePetStore } from '@/presentation/stores/usePetStore';
 import { useAppTheme } from '@/presentation/theme';
+import { createPetFoundUrl } from '@/utils/petIdentityLink';
 
 type SharedFields = Pick<PetPublicProfile, 'public_name' | 'public_species' | 'public_breed' | 'public_photo_url' | 'public_message'>;
 
@@ -150,13 +151,10 @@ export default function PetIdScreen() {
     return () => { active = false; };
   }, [pet]);
 
-  const shareUrl = useMemo(() => {
-    if (!profile?.public_token) return '';
-    const appUrl = process.env.EXPO_PUBLIC_APP_URL?.trim().replace(/\/+$/, '');
-    return appUrl
-      ? `${appUrl}/pet-found?token=${encodeURIComponent(profile.public_token)}`
-      : `petcareai://pet-found?token=${encodeURIComponent(profile.public_token)}`;
-  }, [profile?.public_token]);
+  const shareUrl = profile?.public_token
+    ? createPetFoundUrl(profile.public_token, process.env.EXPO_PUBLIC_APP_URL)
+    : '';
+  const hasPublicAppUrl = Boolean(process.env.EXPO_PUBLIC_APP_URL?.trim());
 
   const canSharePhoto = Boolean(pet?.photoUrl?.startsWith('https://'));
   const save = async () => {
@@ -290,6 +288,11 @@ export default function PetIdScreen() {
               <View style={[styles.card, card, { padding: spacing.md, marginTop: spacing.md, alignItems: 'center' }]}>
                 <Text style={[typo.titleMedium, { color: colors.text, fontWeight: '800' }]}>Mã định danh của {pet.name}</Text>
                 <Text style={[typo.bodySmall, { color: colors.textSecondary, marginTop: 4, textAlign: 'center' }]}>In mã này và gắn lên vòng cổ để người tìm thấy có thể báo tin.</Text>
+                {!hasPublicAppUrl && (
+                  <Text style={[typo.caption, { color: colors.textTertiary, marginTop: 8, textAlign: 'center' }]}>
+                    Để người khác quét bằng camera mà không cần cài ứng dụng, hãy cấu hình EXPO_PUBLIC_APP_URL bằng địa chỉ HTTPS của web đã triển khai.
+                  </Text>
+                )}
                 <View style={[styles.qrContainer, { backgroundColor: '#FFFFFF' }]}>
                   <QrCode value={shareUrl} color="#172B28" background="#FFFFFF" />
                 </View>
