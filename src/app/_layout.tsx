@@ -164,10 +164,26 @@ function RootNavigator() {
     const isPasswordRecovery = useAuthStore.getState().forgotPasswordStep === 'new-password';
     const isAdminRoute = segs[0] === 'admin';
     const isAppRoute = segs[0] === '(app)';
+    const isPublicPetFoundRoute = segs[0] === 'pet-found';
+    const isMemoryGalleryRoute = [
+      'memory-gallery',
+      'memory-album',
+      'memory-album-form',
+      'memory-photo',
+      'memory-photo-add',
+    ].includes(segs[0]);
+    const isEncyclopediaRoute = ['encyclopedia', 'encyclopedia-detail'].includes(segs[0]);
+    const isAdminEncyclopediaRoute =
+      segs[0] === 'admin-encyclopedia'
+      || segs[0] === 'admin-encyclopedia-detail';
     const isAuthenticated = Boolean(user && session);
 
     // CRITICAL: If the user is on the forgot-password screen or resetting password, NEVER redirect away!
     if (isForgotPassword || isPasswordRecovery) {
+      return;
+    }
+
+    if (isPublicPetFoundRoute) {
       return;
     }
 
@@ -186,6 +202,12 @@ function RootNavigator() {
     } else if (isAuthenticated && isAppRoute && user?.role === 'admin') {
       // Admins enter directly into Admin Portal, not user app
       router.replace('/admin' as any);
+    } else if (isAuthenticated && isMemoryGalleryRoute && user?.role === 'admin') {
+      router.replace('/admin' as any);
+    } else if (isAuthenticated && isEncyclopediaRoute && user?.role === 'admin') {
+      router.replace('/admin' as any);
+    } else if (isAuthenticated && isAdminEncyclopediaRoute && user?.role !== 'admin') {
+      router.replace('/(app)' as any);
     }
   }, [user, session, isInitialized, segments, router]);
 
@@ -226,6 +248,12 @@ function RootNavigator() {
           }}
         />
         <Stack.Screen
+          name="pet-found"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
           name="blog"
           options={{
             animation: 'slide_from_right',
@@ -239,6 +267,74 @@ function RootNavigator() {
         />
         <Stack.Screen
           name="shop"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="recipes"
+          options={{
+            title: 'Công thức nấu ăn',
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="recipe-detail"
+          options={{
+            title: 'Chi tiết công thức',
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="memory-gallery"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="memory-album"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="memory-album-form"
+          options={{
+            animation: 'slide_from_bottom',
+          }}
+        />
+        <Stack.Screen
+          name="memory-photo"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="memory-photo-add"
+          options={{
+            animation: 'slide_from_bottom',
+          }}
+        />
+        <Stack.Screen
+          name="encyclopedia"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="encyclopedia-detail"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="admin-encyclopedia"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="admin-encyclopedia-detail"
           options={{
             animation: 'slide_from_right',
           }}

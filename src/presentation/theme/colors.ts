@@ -60,6 +60,21 @@ export interface ColorTokens {
   statusBarStyle: 'light' | 'dark';
 }
 
+export interface MemoryGalleryColorTokens {
+  background: string;
+  surface: string;
+  surfaceMuted: string;
+  text: string;
+  textSecondary: string;
+  placeholder: string;
+  border: string;
+  accent: string;
+  accentText: string;
+  banner: string;
+  bannerText: string;
+  cover: string;
+}
+
 export const lightColors: ColorTokens = {
   background: '#FFF8F0',
   surface: '#FFFFFF',
@@ -114,5 +129,35 @@ export const darkColors: ColorTokens = {
   shimmerBase: '#16302D',
   shimmerHighlight: '#1D3D39',
   statusBarStyle: 'light',
+};
+
+export const memoryGalleryLightColors: MemoryGalleryColorTokens = {
+  background: '#FFF8F0',
+  surface: '#FFFFFF',
+  surfaceMuted: '#F5F0EC',
+  text: '#4A352F',
+  textSecondary: '#715952',
+  placeholder: '#A78A83',
+  border: '#E7E1DE',
+  accent: '#F5B8C8',
+  accentText: '#330F1C',
+  banner: '#F5EEFF',
+  bannerText: '#342A50',
+  cover: '#FFECEF',
+};
+
+export const memoryGalleryDarkColors: MemoryGalleryColorTokens = {
+  background: darkColors.background,
+  surface: darkColors.surface,
+  surfaceMuted: darkColors.surfaceElevated,
+  text: darkColors.text,
+  textSecondary: darkColors.textSecondary,
+  placeholder: darkColors.textTertiary,
+  border: darkColors.border,
+  accent: darkColors.accent,
+  accentText: darkColors.onPrimary,
+  banner: darkColors.primaryContainer,
+  bannerText: darkColors.text,
+  cover: darkColors.primaryContainer,
 };
 

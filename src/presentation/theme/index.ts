@@ -7,7 +7,14 @@
 import React, { createContext, useContext, useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 
-import { type ColorTokens, lightColors, darkColors } from './colors';
+import {
+  type ColorTokens,
+  type MemoryGalleryColorTokens,
+  lightColors,
+  darkColors,
+  memoryGalleryLightColors,
+  memoryGalleryDarkColors,
+} from './colors';
 import { typography } from './typography';
 import { spacing, radius, layout } from './spacing';
 import { shadows, applyShadow } from './shadows';
@@ -15,6 +22,7 @@ import { useThemeStore } from '../stores/useThemeStore';
 
 export interface AppTheme {
   colors: ColorTokens;
+  memoryGalleryColors: MemoryGalleryColorTokens;
   typography: typeof typography;
   spacing: typeof spacing;
   radius: typeof radius;
@@ -60,6 +68,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   const theme = useMemo<AppTheme>(
     () => ({
       colors: isDark ? darkColors : lightColors,
+      memoryGalleryColors: isDark ? memoryGalleryDarkColors : memoryGalleryLightColors,
       typography,
       spacing,
       radius,
@@ -76,7 +85,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
 
 // Re-export all theme modules for convenient imports
 export { lightColors, darkColors } from './colors';
-export type { ColorTokens } from './colors';
+export { memoryGalleryLightColors, memoryGalleryDarkColors } from './colors';
+export type { ColorTokens, MemoryGalleryColorTokens } from './colors';
 export { typography, FontFamily } from './typography';
 export { spacing, radius, layout } from './spacing';
 export { shadows, applyShadow } from './shadows';

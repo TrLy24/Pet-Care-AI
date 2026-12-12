@@ -42,6 +42,16 @@ class InMemoryDatabaseMock {
       return { changes: 1 };
     }
 
+    if (s.startsWith('UPDATE SYNC_OUTBOX SET ATTEMPT_COUNT = ATTEMPT_COUNT + 1')) {
+      const [last_error, id] = params;
+      const entry = this.outbox.find((item) => item.id === id);
+      if (entry) {
+        entry.attempt_count += 1;
+        entry.last_error = last_error;
+      }
+      return { changes: 1 };
+    }
+
     if (s.startsWith('INSERT INTO PETS')) {
       const [
         id, owner_id, name, species, breed_id, breed_name_custom,
@@ -280,5 +290,49 @@ describe('SyncEngine', () => {
 
     expect(remoteSoftDeleteMock).toHaveBeenCalledWith('pets', pet.id, expect.any(String));
     expect(dbMock.outbox.length).toBe(0);
+  });
+
+  it('pushes queued pet creates in FIFO order', async () => {
+    await petDao.create('owner-123', { name: 'First', species: 'dog', current_weight_kg: 8 });
+    await petDao.create('owner-123', { name: 'Second', species: 'cat', current_weight_kg: 4 });
+
+    const result = await syncEngine.pushOutbox();
+
+    expect(result).toEqual({ pushedCount: 2, errors: [] });
+    expect(remoteUpsertMock.mock.calls.map((call) => call[1].name)).toEqual(['First', 'Second']);
+    expect(dbMock.outbox).toHaveLength(0);
+  });
+
+  it('retains failed operations for retry and records the error', async () => {
+    const pet = await petDao.create('owner-123', { name: 'Retry me', species: 'dog' });
+    remoteUpsertMock.mockRejectedValueOnce(new Error('temporary network failure'));
+
+    const failedResult = await syncEngine.pushOutbox();
+
+    expect(failedResult.pushedCount).toBe(0);
+    expect(failedResult.errors).toEqual([
+      `pets:${pet.id} - temporary network failure`,
+    ]);
+    expect(dbMock.outbox).toHaveLength(1);
+    expect(dbMock.outbox[0]).toEqual(expect.objectContaining({
+      attempt_count: 1,
+      last_error: 'temporary network failure',
+    }));
+
+    const retriedResult = await syncEngine.pushOutbox();
+    expect(retriedResult).toEqual({ pushedCount: 1, errors: [] });
+    expect(dbMock.outbox).toHaveLength(0);
+  });
+
+  it('drops poison-pill entries after the configured retry limit', async () => {
+    const pet = await petDao.create('owner-123', { name: 'Poison', species: 'cat' });
+    dbMock.outbox[0].attempt_count = 10;
+
+    const result = await syncEngine.pushOutbox();
+
+    expect(result).toEqual({ pushedCount: 0, errors: [] });
+    expect(remoteUpsertMock).not.toHaveBeenCalled();
+    expect(dbMock.outbox).toHaveLength(0);
+    expect(await petDao.getById(pet.id)).toEqual(expect.objectContaining({ sync_status: 'pending_create' }));
   });
 });

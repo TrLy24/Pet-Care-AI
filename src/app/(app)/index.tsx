@@ -668,6 +668,56 @@ export default function HomeScreen() {
                 Quản lý chi tiết
               </Text>
             </Pressable>
+
+            {/* Action 5: Nhật ký sức khỏe */}
+            <Pressable
+              onPress={() => {
+                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                router.push({
+                  pathname: '/health-diary',
+                  params: selectedPet?.id ? { petId: selectedPet.id } : undefined,
+                });
+              }}
+              style={[
+                styles.actionCard,
+                { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg },
+              ]}
+            >
+              <View style={[styles.actionIconBox, { backgroundColor: colors.primaryContainer }]}>
+                <MaterialCommunityIcons name="heart-pulse" size={26} color={colors.primary} />
+              </View>
+              <Text style={[typo.labelLarge, { color: colors.text, marginTop: spacing.xs }]}>
+                Nhật ký sức khỏe
+              </Text>
+              <Text style={[typo.bodySmall, { color: colors.textSecondary }]}>
+                Cân nặng & lịch sử
+              </Text>
+            </Pressable>
+
+            {/* Action 6: Pet ID */}
+            <Pressable
+              onPress={() => {
+                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                router.push({
+                  pathname: '/pet-id',
+                  params: selectedPet?.id ? { petId: selectedPet.id } : undefined,
+                });
+              }}
+              style={[
+                styles.actionCard,
+                { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg },
+              ]}
+            >
+              <View style={[styles.actionIconBox, { backgroundColor: '#CCFBF1' }]}>
+                <MaterialCommunityIcons name="qrcode" size={26} color={colors.primary} />
+              </View>
+              <Text style={[typo.labelLarge, { color: colors.text, marginTop: spacing.xs }]}>
+                Pet ID · Mã QR
+              </Text>
+              <Text style={[typo.bodySmall, { color: colors.textSecondary }]}>
+                Giúp bé tìm đường về
+              </Text>
+            </Pressable>
           </View>
 
           {/* Banner Kiến thức thú cưng & PetCare Blog */}
@@ -718,6 +768,88 @@ export default function HomeScreen() {
           </Pressable>
 
           {/* Banner PetCare Shop / Sản phẩm thú cưng */}
+          <Pressable
+            onPress={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              router.push('/memory-gallery');
+            }}
+            style={[
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                borderWidth: 1,
+                borderRadius: radius.lg,
+                marginTop: spacing.sm,
+                padding: spacing.md,
+                flexDirection: 'row',
+                alignItems: 'center',
+              },
+            ]}
+          >
+            <View
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 12,
+                backgroundColor: colors.primaryContainer,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <MaterialCommunityIcons name="book-open-page-variant" size={24} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1, marginLeft: spacing.md }}>
+              <Text style={[typo.titleSmall, { color: colors.text, fontWeight: '700' }]}>
+                Phòng trưng bày
+              </Text>
+              <Text style={[typo.bodySmall, { color: colors.textSecondary, marginTop: 2 }]} numberOfLines={1}>
+                Lưu lại khoảnh khắc đáng yêu cùng thú cưng
+              </Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={22} color={colors.textTertiary} />
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              router.push('/encyclopedia');
+            }}
+            style={[
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                borderWidth: 1,
+                borderRadius: radius.lg,
+                marginTop: spacing.sm,
+                padding: spacing.md,
+                flexDirection: 'row',
+                alignItems: 'center',
+              },
+            ]}
+          >
+            <View
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 12,
+                backgroundColor: '#EDE9FE',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <MaterialCommunityIcons name="book-open-page-variant" size={24} color="#7C3AED" />
+            </View>
+            <View style={{ flex: 1, marginLeft: spacing.md }}>
+              <Text style={[typo.titleSmall, { color: colors.text, fontWeight: '700' }]}>
+                Sổ nghiên cứu
+              </Text>
+              <Text style={[typo.bodySmall, { color: colors.textSecondary, marginTop: 2 }]} numberOfLines={1}>
+                Khám phá giống, tính cách và cách chăm sóc thú cưng
+              </Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={22} color={colors.textTertiary} />
+          </Pressable>
+
           <Pressable
             onPress={() => {
               void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);

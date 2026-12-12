@@ -447,6 +447,20 @@ export default function ProfileScreen() {
               </View>
               <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textTertiary} />
             </Pressable>
+
+            <Pressable
+              onPress={() => router.push('/feedback')}
+              style={[styles.settingRow, { borderTopColor: colors.border, borderTopWidth: 1, padding: spacing.md }]}
+            >
+              <View style={styles.settingLeft}>
+                <MaterialCommunityIcons name="message-alert-outline" size={22} color={colors.primary} />
+                <View style={{ marginLeft: spacing.sm }}>
+                  <Text style={[typo.labelLarge, { color: colors.text }]}>Góp ý & báo lỗi</Text>
+                  <Text style={[typo.bodySmall, { color: colors.textSecondary }]}>Chia sẻ ý kiến với đội ngũ PawCare</Text>
+                </View>
+              </View>
+              <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textTertiary} />
+            </Pressable>
           </View>
         </View>
 
