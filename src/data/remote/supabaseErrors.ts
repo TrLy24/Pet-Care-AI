@@ -29,6 +29,26 @@ export function mapSupabaseError(error: AuthError | Error | unknown): string {
   const lowerMsg = message.toLowerCase();
 
   if (
+    lowerMsg.includes('pgrst202') ||
+    lowerMsg.includes('pgrst205') ||
+    lowerMsg.includes('42883') ||
+    lowerMsg.includes('42p01') ||
+    lowerMsg.includes('could not find the function') ||
+    lowerMsg.includes('could not find the table')
+  ) {
+    return 'Supabase chưa có bảng hoặc hàm Pet ID. Hãy chạy migration 20261210000010_pet_identity_and_feedback.sql trong Supabase SQL Editor.';
+  }
+
+  if (
+    lowerMsg.includes('placeholder.supabase.co') ||
+    lowerMsg.includes('your-project.supabase.co') ||
+    lowerMsg.includes('err_name_not_resolved') ||
+    lowerMsg.includes('enotfound')
+  ) {
+    return 'Chưa kết nối được Supabase. Kiểm tra EXPO_PUBLIC_SUPABASE_URL và EXPO_PUBLIC_SUPABASE_ANON_KEY trong .env, sau đó khởi động lại ứng dụng.';
+  }
+
+  if (
     lowerMsg.includes('invalid input syntax for type uuid') ||
     lowerMsg.includes('22p02')
   ) {

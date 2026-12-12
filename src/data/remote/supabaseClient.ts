@@ -10,6 +10,18 @@ import { Platform } from 'react-native';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
+const hasSupabaseConfig =
+  Boolean(supabaseUrl && supabaseAnonKey) &&
+  !supabaseUrl.includes('your-project') &&
+  !supabaseUrl.includes('placeholder');
+
+export function requireSupabaseConfig(): void {
+  if (!hasSupabaseConfig) {
+    throw new Error(
+      'Supabase chưa được cấu hình. Hãy đặt EXPO_PUBLIC_SUPABASE_URL và EXPO_PUBLIC_SUPABASE_ANON_KEY trong file .env rồi khởi động lại ứng dụng.',
+    );
+  }
+}
 
 const isWeb = Platform.OS === 'web';
 const isTest = process.env.NODE_ENV === 'test';

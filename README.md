@@ -43,6 +43,11 @@ PawCare AI là ứng dụng di động thông minh chăm sóc thú cưng toàn d
 - **Cảnh báo thông minh:** Tự động phân loại và đánh dấu các mũi tiêm **quá hạn (Overdue)** hoặc **sắp đến hạn trong 14 ngày (Upcoming)**.
 - **Lịch chăm sóc hàng ngày:** Gợi ý lịch sinh hoạt theo đặc tính sinh học của Chó (đi dạo, uống nước, men tiêu hóa) và Mèo (dọn khay cát, gel tiêu búi lông Hairball, pate cấp nước).
 
+### 📈 Nhật Ký Sức Khỏe & Pet ID
+- **Nhật ký sức khỏe:** Lưu cân nặng offline, xem biểu đồ thay đổi và ghi nhận triệu chứng, khám bệnh, thuốc hoặc bữa ăn.
+- **QR tìm thú cưng:** Chủ nuôi tự chọn thông tin thú cưng được công khai. Địa chỉ nhà, ghi chú sức khỏe và số điện thoại chủ nuôi không được chia sẻ; người tìm thấy có thể gửi vị trí/lời nhắn riêng.
+- **Phản hồi ứng dụng:** Gửi góp ý, báo lỗi và đánh giá; Admin tiếp nhận và cập nhật trạng thái xử lý.
+
 ### 🤖 Trợ Lý Bác Sĩ Thú Y AI (Gemini AI Assistant)
 - Tích hợp mô hình ngôn ngữ lớn **Google Gemini**, hỗ trợ giải đáp 24/7 về triệu chứng bất thường, sơ cứu khẩn cấp, dinh dưỡng và hành vi thú cưng.
 
@@ -50,6 +55,7 @@ PawCare AI là ứng dụng di động thông minh chăm sóc thú cưng toàn d
 - **Dashboard KPI thời gian thực:** Thống kê tổng số người dùng, tổng thú cưng, tỷ lệ phân bố Chó vs Mèo, số ca tiêm phòng đến hạn.
 - **Bảo mật phân quyền (RBAC):** Chặn người dùng thường tự ý đổi quyền Admin; tích hợp cơ chế chống Admin tự tước quyền của chính mình (Self-demotion protection).
 - **Quản lý bài viết & sản phẩm:** Xuất bản bài viết cẩm nang (Articles/Blog) và sản phẩm chăm sóc thú y (Affiliate Shop).
+- **Quản lý phản hồi:** Lọc góp ý, lỗi và đánh giá; cập nhật trạng thái tiếp nhận, xử lý hoặc hoàn tất.
 
 ### 🔄 Cơ Chế Đồng Bộ Ngoại Tuyến (Offline-First Sync Engine)
 - Lưu trữ cục bộ tức thì qua SQLite, tự động xếp hàng đợi đồng bộ (Outbox Sync) và đẩy lên Supabase Cloud Database ngay khi thiết bị có kết nối mạng trở lại.
@@ -247,12 +253,17 @@ Cấu hình các thông số cần thiết:
 EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 EXPO_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
 
+# URL web đã triển khai (tùy chọn; dùng cho liên kết QR mở trang báo tìm thấy trên trình duyệt)
+EXPO_PUBLIC_APP_URL=https://your-deployed-app.example
+
 # Chế độ Mock dữ liệu (false để kết nối Supabase thật)
 EXPO_PUBLIC_USE_MOCK=false
 
 # Google Gemini API Key cho trợ lý thú y AI
 EXPO_PUBLIC_GEMINI_API_KEY=your_gemini_api_key_here
 ```
+
+Áp dụng migration `supabase/migrations/20261210000010_pet_identity_and_feedback.sql` lên Supabase trước khi dùng Pet ID, báo tìm thấy hoặc quản lý phản hồi. Nếu không cấu hình `EXPO_PUBLIC_APP_URL`, QR dùng liên kết `petcareai://` và thiết bị quét cần cài ứng dụng.
 
 ---
 

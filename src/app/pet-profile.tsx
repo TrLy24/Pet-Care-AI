@@ -720,6 +720,29 @@ export default function PetProfileScreen() {
               </View>
             </View>
 
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: spacing.md }}>
+              <Pressable
+                onPress={() => router.push({ pathname: '/health-diary', params: { petId: currentPet.id } })}
+                style={[styles.featureCard, { flex: 1, backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.xl, padding: spacing.md }]}
+              >
+                <View style={[styles.featureIconBadge, { backgroundColor: colors.primaryContainer }]}>
+                  <MaterialCommunityIcons name="heart-pulse" size={20} color={colors.primary} />
+                </View>
+                <Text style={[typo.titleSmall, { color: colors.text, fontWeight: '700', marginTop: 9 }]}>Nhật ký sức khỏe</Text>
+                <Text style={[typo.caption, { color: colors.textSecondary, marginTop: 3 }]}>Cân nặng & lịch sử</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => router.push({ pathname: '/pet-id', params: { petId: currentPet.id } })}
+                style={[styles.featureCard, { flex: 1, backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.xl, padding: spacing.md }]}
+              >
+                <View style={[styles.featureIconBadge, { backgroundColor: '#CCFBF1' }]}>
+                  <MaterialCommunityIcons name="qrcode" size={20} color="#0F766E" />
+                </View>
+                <Text style={[typo.titleSmall, { color: colors.text, fontWeight: '700', marginTop: 9 }]}>Pet ID · Mã QR</Text>
+                <Text style={[typo.caption, { color: colors.textSecondary, marginTop: 3 }]}>Giúp bé tìm đường về</Text>
+              </Pressable>
+            </View>
+
             {/* SECTION 1: SỔ TIÊM CHỦNG & PHÒNG BỆNH CỦA BÉ */}
             <View
               style={[

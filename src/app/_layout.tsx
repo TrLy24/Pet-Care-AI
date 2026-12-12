@@ -164,10 +164,15 @@ function RootNavigator() {
     const isPasswordRecovery = useAuthStore.getState().forgotPasswordStep === 'new-password';
     const isAdminRoute = segs[0] === 'admin';
     const isAppRoute = segs[0] === '(app)';
+    const isPublicPetFoundRoute = segs[0] === 'pet-found';
     const isAuthenticated = Boolean(user && session);
 
     // CRITICAL: If the user is on the forgot-password screen or resetting password, NEVER redirect away!
     if (isForgotPassword || isPasswordRecovery) {
+      return;
+    }
+
+    if (isPublicPetFoundRoute) {
       return;
     }
 
@@ -221,6 +226,12 @@ function RootNavigator() {
         />
         <Stack.Screen
           name="pet-profile"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="pet-found"
           options={{
             animation: 'slide_from_right',
           }}
