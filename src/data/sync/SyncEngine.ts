@@ -16,12 +16,24 @@ import { CareReminderDao } from '../local/CareReminderDao';
 import { ArticleDao } from '../local/ArticleDao';
 import { AffiliateProductDao } from '../local/AffiliateProductDao';
 import { RecipeDao } from '../local/RecipeDao';
+import {
+  MemoryGalleryDao,
+  type MemoryAlbumPageRow,
+  type MemoryAlbumRow,
+  type MemoryPhotoRow,
+} from '../local/MemoryGalleryDao';
+import {
+  PetEncyclopediaDao,
+  type LocalBreedRow,
+  type LocalSectionRow,
+} from '../local/PetEncyclopediaDao';
+import { removeStoredImages, uploadImage } from '../services/ImageUploadService';
 import { supabase } from '../remote/supabaseClient';
 
 export interface RemoteSyncClient {
   upsert(table: string, payload: Record<string, any>): Promise<void>;
   update(table: string, id: string, payload: Record<string, any>): Promise<void>;
-  softDelete(table: string, id: string, deletedAt: string): Promise<void>;
+  softDelete(table: string, id: string, deletedAt: string, payload?: Record<string, any>): Promise<void>;
   pullChanges(table: string, since: string | null): Promise<Record<string, any>[]>;
 }
 
@@ -69,7 +81,12 @@ export async function sanitizeServerPayload(
 
   // If user is logged in, guarantee that owner_id matches auth.uid() to satisfy RLS policies
   if (authUserId && UUID_REGEX.test(authUserId)) {
-    if (table === 'pets' || table === 'reminders') {
+    if (
+      table === 'pets'
+      || table === 'reminders'
+      || table === 'memory_albums'
+      || table === 'memory_photos'
+    ) {
       if (!serverPayload.owner_id || !UUID_REGEX.test(serverPayload.owner_id) || serverPayload.owner_id !== authUserId) {
         serverPayload.owner_id = authUserId;
       }
@@ -176,6 +193,43 @@ export async function sanitizeServerPayload(
         instruction: String(step?.instruction ?? ''),
       }));
     }
+  } else if (table === 'memory_albums') {
+    const localUri = serverPayload.cover_image_local_uri;
+    if (typeof localUri === 'string' && localUri.length > 0) {
+      const fileName = typeof serverPayload.cover_image_path === 'string'
+        ? serverPayload.cover_image_path.split('/').pop() || `cover-${Date.now()}.jpg`
+        : `cover-${Date.now()}.jpg`;
+      const mimeType = fileName.toLowerCase().endsWith('.png')
+        ? 'image/png'
+        : fileName.toLowerCase().endsWith('.webp')
+          ? 'image/webp'
+          : 'image/jpeg';
+      serverPayload.cover_image_path = await uploadImage('memory-gallery', serverPayload.cover_image_path as string, {
+        uri: localUri,
+        name: fileName,
+        mimeType,
+      });
+    }
+    delete serverPayload.cover_image_local_uri;
+    delete serverPayload.remove_cover_image;
+  } else if (table === 'memory_photos') {
+    const localUri = serverPayload.image_local_uri;
+    if (typeof localUri === 'string' && localUri.length > 0) {
+      const fileName = typeof serverPayload.image_path === 'string'
+        ? serverPayload.image_path.split('/').pop() || `photo-${Date.now()}.jpg`
+        : `photo-${Date.now()}.jpg`;
+      const mimeType = fileName.toLowerCase().endsWith('.png')
+        ? 'image/png'
+        : fileName.toLowerCase().endsWith('.webp')
+          ? 'image/webp'
+          : 'image/jpeg';
+      serverPayload.image_path = await uploadImage('memory-gallery', serverPayload.image_path as string, {
+        uri: localUri,
+        name: fileName,
+        mimeType,
+      });
+    }
+    delete serverPayload.image_local_uri;
   }
 
   return serverPayload;
@@ -218,7 +272,21 @@ export const defaultSupabaseRemoteClient: RemoteSyncClient = {
     }
   },
 
-  async softDelete(table: string, id: string, deletedAt: string): Promise<void> {
+  async softDelete(
+    table: string,
+    id: string,
+    deletedAt: string,
+    payload?: Record<string, any>,
+  ): Promise<void> {
+    if (table === 'memory_albums') {
+      const { error } = await supabase.rpc('delete_memory_album', { album_uuid: id });
+      if (error) throw new Error(error.message);
+      if (typeof payload?.cover_image_path === 'string') {
+        await removeStoredImages('memory-gallery', [payload.cover_image_path]);
+      }
+      return;
+    }
+
     if (table === 'pets') {
       try {
         const { error: rpcError } = await supabase.rpc('delete_pet', { pet_uuid: id });
@@ -256,6 +324,8 @@ export class SyncEngine {
   private readonly articleDao: ArticleDao;
   private readonly affiliateProductDao: AffiliateProductDao;
   private readonly recipeDao: RecipeDao;
+  private readonly memoryGalleryDao: MemoryGalleryDao;
+  private readonly petEncyclopediaDao: PetEncyclopediaDao;
   private isSyncing = false;
 
   constructor(
@@ -271,6 +341,8 @@ export class SyncEngine {
     this.articleDao = new ArticleDao(db);
     this.affiliateProductDao = new AffiliateProductDao(db);
     this.recipeDao = recipeDao ?? new RecipeDao(db);
+    this.memoryGalleryDao = new MemoryGalleryDao(db);
+    this.petEncyclopediaDao = new PetEncyclopediaDao(db);
   }
 
   /**
@@ -304,11 +376,20 @@ export class SyncEngine {
         } else if (entry.operation === 'INSERT') {
           await this.remoteClient.upsert(entry.entity_table, payload);
         } else if (entry.operation === 'DELETE') {
-          await this.remoteClient.softDelete(
-            entry.entity_table,
-            entry.entity_id,
-            payload.deleted_at || new Date().toISOString(),
-          );
+          if (entry.entity_table === 'memory_albums') {
+            await this.remoteClient.softDelete(
+              entry.entity_table,
+              entry.entity_id,
+              payload.deleted_at || new Date().toISOString(),
+              payload,
+            );
+          } else {
+            await this.remoteClient.softDelete(
+              entry.entity_table,
+              entry.entity_id,
+              payload.deleted_at || new Date().toISOString(),
+            );
+          }
         }
 
         // Successfully pushed: remove from outbox and mark row as synced
@@ -327,6 +408,16 @@ export class SyncEngine {
           await this.affiliateProductDao.markSynced(entry.entity_id);
         } else if (entry.entity_table === 'pet_recipes') {
           await this.recipeDao.markSynced(entry.entity_id);
+        } else if (entry.entity_table === 'memory_albums') {
+          await this.memoryGalleryDao.markSynced('memory_albums', entry.entity_id);
+        } else if (entry.entity_table === 'memory_album_pages') {
+          await this.memoryGalleryDao.markSynced('memory_album_pages', entry.entity_id);
+        } else if (entry.entity_table === 'memory_photos') {
+          await this.memoryGalleryDao.markSynced('memory_photos', entry.entity_id);
+        } else if (entry.entity_table === 'breeds') {
+          await this.petEncyclopediaDao.markSynced('breeds', entry.entity_id);
+        } else if (entry.entity_table === 'breed_encyclopedia_sections') {
+          await this.petEncyclopediaDao.markSynced('breed_encyclopedia_sections', entry.entity_id);
         }
         pushedCount++;
       } catch (err: any) {
@@ -378,6 +469,29 @@ export class SyncEngine {
       } else if (tableName === 'pet_recipes') {
         await this.recipeDao.upsertFromRemote(row);
         updatedCount++;
+      } else if (tableName === 'memory_albums') {
+        await this.memoryGalleryDao.upsertAlbumFromRemote(row as MemoryAlbumRow);
+        updatedCount++;
+      } else if (tableName === 'memory_album_pages') {
+        await this.memoryGalleryDao.upsertPageFromRemote(row as MemoryAlbumPageRow);
+        updatedCount++;
+      } else if (tableName === 'memory_photos') {
+        await this.memoryGalleryDao.upsertPhotoFromRemote(row as MemoryPhotoRow);
+        updatedCount++;
+      } else if (tableName === 'breeds') {
+        await this.petEncyclopediaDao.upsertBreedFromRemote(row as LocalBreedRow);
+        updatedCount++;
+      } else if (tableName === 'breed_encyclopedia_sections') {
+        await this.petEncyclopediaDao.upsertSectionFromRemote(row as LocalSectionRow);
+        updatedCount++;
+      } else if (tableName === 'encyclopedia_species') {
+        await this.petEncyclopediaDao.saveSpecies([{
+          id: row.id,
+          code: row.code,
+          labelVi: row.label_vi,
+          sortOrder: row.sort_order,
+        }]);
+        updatedCount++;
       }
     }
 
@@ -413,6 +527,12 @@ export class SyncEngine {
       const articlesPull = await this.pullTable('articles').catch(() => ({ updatedCount: 0 }));
       const productsPull = await this.pullTable('affiliate_products').catch(() => ({ updatedCount: 0 }));
       const recipesPull = await this.pullTable('pet_recipes').catch(() => ({ updatedCount: 0 }));
+      const albumsPull = await this.pullTable('memory_albums').catch(() => ({ updatedCount: 0 }));
+      const pagesPull = await this.pullTable('memory_album_pages').catch(() => ({ updatedCount: 0 }));
+      const photosPull = await this.pullTable('memory_photos').catch(() => ({ updatedCount: 0 }));
+      const breedsPull = await this.pullTable('breeds').catch(() => ({ updatedCount: 0 }));
+      const sectionsPull = await this.pullTable('breed_encyclopedia_sections').catch(() => ({ updatedCount: 0 }));
+      const speciesPull = await this.pullTable('encyclopedia_species').catch(() => ({ updatedCount: 0 }));
 
       const pulledCount =
         petsPull.updatedCount +
@@ -421,7 +541,13 @@ export class SyncEngine {
         remindersPull.updatedCount +
         articlesPull.updatedCount +
         productsPull.updatedCount +
-        recipesPull.updatedCount;
+        recipesPull.updatedCount +
+        albumsPull.updatedCount +
+        pagesPull.updatedCount +
+        photosPull.updatedCount +
+        breedsPull.updatedCount +
+        sectionsPull.updatedCount +
+        speciesPull.updatedCount;
 
       return { pushedCount, pulledCount, errors };
     } finally {

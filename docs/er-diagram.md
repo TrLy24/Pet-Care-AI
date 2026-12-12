@@ -12,8 +12,11 @@ erDiagram
     PROFILES ||--o{ REMINDERS : "manages"
     PROFILES ||--o{ CHAT_CONVERSATIONS : "starts"
     PROFILES ||--o{ ARTICLES : "authors"
+    PROFILES ||--o{ MEMORY_ALBUMS : "owns"
 
     BREEDS ||--o{ PETS : "categorizes"
+    BREEDS ||--o{ BREED_ENCYCLOPEDIA_SECTIONS : "documents"
+    ENCYCLOPEDIA_SPECIES ||--o{ BREEDS : "classifies"
 
     PETS ||--o{ WEIGHT_LOGS : "tracks"
     PETS ||--o{ VACCINATIONS : "administers"
@@ -21,6 +24,9 @@ erDiagram
     PETS ||--o{ CHAT_CONVERSATIONS : "consults"
 
     CHAT_CONVERSATIONS ||--o{ CHAT_MESSAGES : "contains"
+    MEMORY_ALBUMS ||--o{ MEMORY_ALBUM_PAGES : "contains"
+    MEMORY_ALBUM_PAGES ||--o{ MEMORY_PHOTOS : "holds"
+    MEMORY_ALBUMS ||--o{ MEMORY_PHOTOS : "indexes"
 
     BLOG_CATEGORIES ||--o{ ARTICLES : "classifies"
     PRODUCT_CATEGORIES ||--o{ AFFILIATE_PRODUCTS : "groups"
@@ -51,6 +57,65 @@ erDiagram
         text description
         jsonb common_health_issues
         text image_url
+        text scientific_name
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at
+    }
+
+    BREED_ENCYCLOPEDIA_SECTIONS {
+        uuid id PK
+        uuid breed_id FK
+        text section_key "basic_info | appearance | temperament | nutrition | care | health | habitat"
+        text title
+        text content
+        text image_path
+        integer sort_order
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at
+    }
+
+    ENCYCLOPEDIA_SPECIES {
+        uuid id PK
+        text code UK
+        text label_vi
+        integer sort_order
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at
+    }
+
+    MEMORY_ALBUMS {
+        uuid id PK
+        uuid owner_id FK
+        text title
+        text cover_image_path
+        integer page_count "1..50"
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at
+    }
+
+    MEMORY_ALBUM_PAGES {
+        uuid id PK
+        uuid album_id FK
+        integer page_number
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at
+    }
+
+    MEMORY_PHOTOS {
+        uuid id PK
+        uuid owner_id FK
+        uuid album_id FK
+        uuid page_id FK
+        text image_path
+        text title
+        text note
+        timestamptz saved_at
+        integer position "0..3"
         timestamptz created_at
         timestamptz updated_at
         timestamptz deleted_at
@@ -214,6 +279,12 @@ erDiagram
 - **`weight_logs`**: Lịch sử cân nặng theo dòng thời gian phục vụ phân tích biểu đồ thể trạng.
 - **`vaccinations`**: Sổ theo dõi tiêm phòng, tẩy giun, nhỏ gáy ngừa ve rận (có trường cảnh báo `next_due_at`).
 - **`reminders`**: Lịch nhắc việc sinh hoạt hàng ngày (cho ăn, dọn khay cát, uống nước, chải lông).
+
+### 2.4. Phân hệ Phòng trưng bày & Sổ nghiên cứu
+- **`memory_albums`**: Album theo chủ đề của từng chủ nuôi.
+- **`memory_album_pages`**: Trang giấy trong album; mỗi album có nhiều trang, mỗi trang có tối đa 4 ảnh.
+- **`memory_photos`**: Ảnh kỷ niệm, metadata và vị trí `0..3` trong lưới 2×2.
+- **`breed_encyclopedia_sections`**: 7 chương nội dung của từng giống, tái sử dụng bảng `breeds` làm danh mục giống/loài.
 
 ### 2.3. Phân hệ Bác sĩ Thú y Trí tuệ Nhân tạo (Gemini AI)
 - **`chat_conversations`**: Các phiên hội thoại tư vấn y khoa giữa chủ nuôi và trợ lý AI.

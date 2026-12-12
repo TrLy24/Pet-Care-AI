@@ -36,6 +36,8 @@ import { useArticleStore } from '@/presentation/stores/useArticleStore';
 import { useAffiliateProductStore } from '@/presentation/stores/useAffiliateProductStore';
 import { useRecipeStore } from '@/presentation/stores/useRecipeStore';
 import { AdminRecipesTab } from '@/presentation/components/AdminRecipesTab';
+import { usePetEncyclopediaStore } from '@/presentation/stores/usePetEncyclopediaStore';
+import AdminEncyclopediaScreen from './admin-encyclopedia';
 import type { Article, ArticleStatus, TargetSpecies } from '@/domain/entities/Article';
 import type {
   AffiliateProduct,
@@ -51,12 +53,14 @@ import {
   type AdminVaccinationItem,
 } from '@/data/repositories/AdminRepository';
 
-type AdminTab = 'overview' | 'articles' | 'products' | 'recipes' | 'users' | 'pets' | 'vaccinations';
+type AdminTab = 'overview' | 'encyclopedia' | 'articles' | 'products' | 'recipes' | 'users' | 'pets' | 'vaccinations';
 
 export default function AdminScreen() {
   const { colors, typography: typo, spacing, radius } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { user, logout } = useAuthStore();
+  const encyclopediaEntries = usePetEncyclopediaStore((state) => state.entries);
+  const loadEncyclopediaEntries = usePetEncyclopediaStore((state) => state.loadEntries);
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -173,6 +177,7 @@ export default function AdminScreen() {
         loadAdminProducts(),
         loadProductCategories(),
         fetchAdminRecipes(),
+        loadEncyclopediaEntries(),
       ]);
 
       setStats(newStats);
@@ -185,7 +190,7 @@ export default function AdminScreen() {
       setIsLoadingData(false);
       setIsRefreshing(false);
     }
-  }, [loadAdminArticles, loadCategories, loadAdminProducts, loadProductCategories, fetchAdminRecipes]);
+  }, [loadAdminArticles, loadCategories, loadAdminProducts, loadProductCategories, fetchAdminRecipes, loadEncyclopediaEntries]);
 
   useEffect(() => {
     void loadAdminData();
@@ -640,9 +645,12 @@ export default function AdminScreen() {
           <MaterialCommunityIcons name="shield-crown" size={22} color="#D97706" />
         </View>
 
-        <View style={{ flex: 1, marginLeft: 10 }}>
+        <View style={{ flex: 1, minWidth: 0, marginLeft: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text style={[typo.titleMedium, { color: colors.text, fontWeight: '800' }]}>
+            <Text
+              style={[typo.titleMedium, { color: colors.text, fontWeight: '800', flexShrink: 1 }]}
+              numberOfLines={1}
+            >
               Admin Portal
             </Text>
             <View style={styles.verifiedBadge}>
@@ -694,6 +702,7 @@ export default function AdminScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
           {[
             { key: 'overview', label: 'Tổng quan', icon: 'view-dashboard-outline' },
+            { key: 'encyclopedia', label: `Sổ nghiên cứu (${encyclopediaEntries.length})`, icon: 'book-open-page-variant-outline' },
             { key: 'articles', label: `Bài viết (${adminArticles.length})`, icon: 'book-open-page-variant-outline' },
             { key: 'products', label: `Sản phẩm (${adminProducts.length})`, icon: 'shopping-outline' },
             { key: 'recipes', label: `Công thức (${adminRecipes.length})`, icon: 'pot-steam-outline' },
@@ -737,7 +746,9 @@ export default function AdminScreen() {
         </ScrollView>
       </View>
 
-      {isLoadingData ? (
+      {activeTab === 'encyclopedia' ? (
+        <AdminEncyclopediaScreen embedded />
+      ) : isLoadingData ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
           <Text style={[typo.bodySmall, { color: colors.textSecondary, marginTop: 12 }]}>
